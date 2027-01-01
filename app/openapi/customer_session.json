@@ -1,0 +1,139 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance customer sign-in",
+  "version": "1.0.0",
+  "description": "Store customer sign-in with an emailed code.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/customer_session/ (read-only)."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/customer_session/"
+ },
+ "paths": {
+  "/customer_session/": {
+   "get": {
+    "operationId": "CustomerSessionHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "CustomerSession",
+    "summary": "DW Alliance customer sign-in: request_code, verify, whoami, logout",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "request_code",
+           "verify",
+           "whoami",
+           "logout"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "code": {
+          "type": "string",
+          "description": "Used by: request_code, verify. See the action description."
+         },
+         "domain": {
+          "type": "string",
+          "description": "Used by: verify, whoami, logout. See the action description."
+         },
+         "email": {
+          "type": "string",
+          "description": "Used by: request_code. See the action description."
+         },
+         "signed_in": {
+          "type": "string",
+          "description": "Used by: whoami. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "request_code": [
+          "email",
+          "code"
+         ],
+         "verify": [
+          "code",
+          "domain"
+         ],
+         "whoami": [
+          "domain",
+          "signed_in"
+         ],
+         "logout": [
+          "domain"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "request_code": "POST {\"action\":\"request_code\",\"email\":\"you@example.com\"}. Always returns id and the same message; the 6-character code is emailed only if the email has an account on this site.",
+  "verify": "POST {\"action\":\"verify\",\"id\":\"ID\",\"code\":\"CODE\"}. Signs in on this domain (HttpOnly cookie; the session id is never in the response).",
+  "whoami": "POST {\"action\":\"whoami\"}. Who is signed in on this domain, or signed_in false.",
+  "logout": "POST {\"action\":\"logout\"}. Ends the session on this domain."
+ },
+ "x-live-help": {
+  "ok": true,
+  "path": "/customer_session/",
+  "what": "Customer sign-in with an emailed code, on the store's own domain. The session is tied to that domain and lasts 30 days. Staff use /session/.",
+  "actions": {
+   "request_code": "POST {\"action\":\"request_code\",\"email\":\"you@example.com\"}. Always returns id and the same message; the 6-character code is emailed only if the email has an account on this site.",
+   "verify": "POST {\"action\":\"verify\",\"id\":\"ID\",\"code\":\"CODE\"}. Signs in on this domain (HttpOnly cookie; the session id is never in the response).",
+   "whoami": "POST {\"action\":\"whoami\"}. Who is signed in on this domain, or signed_in false.",
+   "logout": "POST {\"action\":\"logout\"}. Ends the session on this domain."
+  },
+  "limits": "1 code per account per minute, 5 per hour. 5 wrong codes cancel the id."
+ },
+ "x-todo": [
+  "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+ ]
+}

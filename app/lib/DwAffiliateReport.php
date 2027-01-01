@@ -14,11 +14,12 @@ declare(strict_types=1);
  */
 final class DwAffiliateReport
 {
-    public const SCHEMA_VERSION = 'affiliate-report/1';
+    public const SCHEMA_VERSION = 'affiliate-report/2';
     public const CURRENCY = 'USD';
     public const STATUSES = ['pending', 'approved', 'paid', 'reversed'];
-    public const SELF_VIEWS = ['summary', 'referrals', 'conversions', 'commissions', 'ownership'];
-    public const STAFF_VIEWS = ['summary', 'affiliate', 'referrals', 'conversions', 'commissions', 'transfers'];
+    public const SELF_VIEWS = ['summary', 'referrals', 'conversions', 'commissions', 'ledger', 'payouts', 'ownership'];
+    public const STAFF_VIEWS = ['summary', 'affiliate', 'referrals', 'conversions', 'commissions', 'ledger', 'payouts', 'transfers'];
+    public const LEDGER_STATES = ['held', 'payable', 'in_payout', 'paid', 'void'];
     public const API_MAX_LIMIT = 100;
     public const EMAIL_MAX_ROWS = 5000;
     public const EMAIL_MAX_BYTES = 1048576;   // 1 MiB of JSON per emailed report
@@ -142,6 +143,10 @@ final class DwAffiliateReport
 
     private static function run(PDO $db, array $scope, string $view, array $in, int $maxLimit): array
     {
+        require_once __DIR__ . '/DwAffiliate.php';
+        if (!DwAffiliate::clickColumnsReady($db)) {
+            return self::err('reporting is not available yet on this site (database migration 028 is pending)', 503);
+        }
         $f = self::filters($in, $maxLimit, $view);
         if (is_string($f)) {
             return self::err($f);
@@ -151,6 +156,8 @@ final class DwAffiliateReport
             'referrals' => self::referrals($db, $scope, $f, false),
             'conversions' => self::referrals($db, $scope, $f, true),
             'commissions' => self::commissions($db, $scope, $f),
+            'ledger' => self::ledger($db, $scope, $f),
+            'payouts' => self::payouts($db, $scope, $f),
             'transfers' => self::transfers($db, $scope, $f),
         };
         if (empty($out['ok'])) {
@@ -163,6 +170,7 @@ final class DwAffiliateReport
             'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
             'currency' => self::CURRENCY,
             'view' => $view,
+            'time_zone' => 'UTC',
             'scope' => ['kind' => isset($scope['affiliate_id']) ? 'affiliate' : 'brand', 'affiliate_id' => $scope['affiliate_id'] ?? null],
             'filters' => self::publicFilters($f),
         ];
@@ -176,7 +184,8 @@ final class DwAffiliateReport
     public static function filters(array $in, int $maxLimit, string $view = 'summary'): array|string
     {
         $f = ['from' => null, 'to' => null, 'group_by' => 'period', 'period' => 'month', 'limit' => 50, 'cursor' => null,
-              'updated_after' => null, 'channel_id' => null, 'status' => null, 'converted' => null];
+              'updated_after' => null, 'channel_id' => null, 'status' => null, 'converted' => null,
+              'source_type' => null, 'utm_source' => null, 'utm_campaign' => null, 'sub_id' => null, 'state' => null];
         foreach (['from', 'to'] as $k) {
             $v = trim((string)($in[$k] ?? ''));
             if ($v === '') {
@@ -192,9 +201,9 @@ final class DwAffiliateReport
             return 'from is after to';
         }
         $g = (string)($in['group_by'] ?? 'period');
-        $allowedGroups = ['period', 'code', 'channel', 'affiliate', 'none'];
+        $allowedGroups = array_merge(['period', 'code', 'channel', 'affiliate', 'none'], self::DIMENSIONS);
         if (!in_array($g, $allowedGroups, true)) {
-            return 'group_by must be period, code, channel, affiliate (staff), or none';
+            return 'group_by must be period, code, channel, ' . implode(', ', self::DIMENSIONS) . ', affiliate (staff), or none';
         }
         $f['group_by'] = $g;
         $p = (string)($in['period'] ?? 'month');
@@ -240,6 +249,20 @@ final class DwAffiliateReport
             return 'status must be pending, approved, paid, or reversed';
         }
         $f['status'] = $st !== '' ? $st : null;
+        foreach (['source_type', 'utm_source', 'utm_campaign', 'sub_id'] as $d) {
+            $v = trim((string)($in[$d] ?? ''));
+            if ($v !== '') {
+                if ($d === 'source_type' && !in_array($v, ['url_param', 'link', 'coupon', 'manual'], true)) {
+                    return 'source_type must be url_param, link, coupon, or manual';
+                }
+                $f[$d] = substr($v, 0, $d === 'sub_id' ? 64 : 100);
+            }
+        }
+        $stt = trim((string)($in['state'] ?? ''));
+        if ($stt !== '' && !in_array($stt, self::LEDGER_STATES, true)) {
+            return 'state must be ' . implode(', ', self::LEDGER_STATES);
+        }
+        $f['state'] = $stt !== '' ? $stt : null;
         if (array_key_exists('converted', $in) && $in['converted'] !== null && $in['converted'] !== '') {
             $cv = filter_var($in['converted'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
             if ($cv === null) {
@@ -256,6 +279,8 @@ final class DwAffiliateReport
             'from' => $f['from'], 'to' => $f['to'], 'group_by' => $f['group_by'], 'period' => $f['period'],
             'limit' => $f['limit'], 'updated_after' => $f['updated_after'] !== null ? self::iso($f['updated_after']) : null,
             'channel_id' => $f['channel_id'], 'status' => $f['status'], 'converted' => $f['converted'],
+            'source_type' => $f['source_type'], 'utm_source' => $f['utm_source'], 'utm_campaign' => $f['utm_campaign'],
+            'sub_id' => $f['sub_id'], 'state' => $f['state'],
             'date_basis' => 'UTC days, from and to inclusive',
         ];
     }
@@ -332,6 +357,48 @@ final class DwAffiliateReport
 
     // ------------------------------------------------------------------ summary
 
+    public const DIMENSIONS = ['source_type', 'utm_source', 'utm_campaign', 'referrer_host', 'sub_id'];
+
+    /** SQL for one dimension of a referral row (alias $a). '' means "not set" and is reported as null. */
+    private static function dimExpr(string $dim, string $a): string
+    {
+        return match ($dim) {
+            'source_type' => "{$a}.source_type",
+            'utm_source' => "COALESCE({$a}.utm_source, '')",
+            'utm_campaign' => "COALESCE({$a}.utm_campaign, '')",
+            'sub_id' => "COALESCE({$a}.sub_id, '')",
+            default => "LOWER(COALESCE(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(NULLIF({$a}.referrer, ''), '://', -1), '/', 1), ':', 1), ''))",
+        };
+    }
+
+    /** Drill-down filters on the referral's own tags (source_type, utm_source, utm_campaign, sub_id). */
+    private static function dimSql(string $a, array $f, array &$args, bool $skipSub = false): string
+    {
+        $s = '';
+        foreach (['source_type', 'utm_source', 'utm_campaign', 'sub_id'] as $d) {
+            if ($f[$d] !== null && !($skipSub && $d === 'sub_id')) {
+                $s .= " AND {$a}.{$d} = ?";
+                $args[] = $f[$d];
+            }
+        }
+        return $s;
+    }
+
+    /** A DATE column (already a UTC day) as a period bucket start. */
+    private static function bucketDay(string $col, string $period): string
+    {
+        return match ($period) {
+            'day' => "DATE_FORMAT({$col}, '%Y-%m-%d')",
+            'week' => "DATE_FORMAT(DATE_SUB({$col}, INTERVAL WEEKDAY({$col}) DAY), '%Y-%m-%d')",
+            default => "DATE_FORMAT({$col}, '%Y-%m-01')",
+        };
+    }
+
+    /** First non-reversed commission per referral (the moment a referred client became a paying client). */
+    private const PAID_SUBQUERY = "(SELECT s.referral_id AS rid, MIN(c.created) AS fp FROM affiliate_commission c
+                                     JOIN affiliate_subscription s ON s.id = c.affiliate_subscription_id
+                                    WHERE c.status <> 'reversed' GROUP BY s.referral_id)";
+
     private static function summary(PDO $db, array $scope, array $f): array
     {
         $g = $f['group_by'];
@@ -341,52 +408,16 @@ final class DwAffiliateReport
         if ($g === 'affiliate' && isset($scope['affiliate_id'])) {
             $g = 'none';
         }
-        [$refKey, $comKey] = match ($g) {
-            'period' => [self::bucket('r.created', $f['period']), self::bucket('c.created', $f['period'])],
-            'code' => ["CONCAT(r.affiliate_id, '|', COALESCE(r.affiliate_channel_id, ''))", "CONCAT(c.affiliate_id, '|', COALESCE(c.affiliate_channel_id, ''))"],
-            'channel' => ["COALESCE(rch.type, 'main_link')", "COALESCE(cch.type, 'main_link')"],
-            'affiliate' => ['r.affiliate_id', 'c.affiliate_id'],
-            default => ["'all'", "'all'"],
-        };
-        $convKey = $g === 'period' ? self::bucket('r.converted_at', $f['period']) : $refKey;
-
-        // referrals (by created)
-        $args = [];
-        $w = self::scopeSql($scope, $args) . self::rangeSql('r.created', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args);
-        $q = $db->prepare("SELECT {$refKey} AS k, COUNT(*) AS n FROM affiliate_referral r JOIN affiliate a ON a.affiliate_id = r.affiliate_id
-                            LEFT JOIN affiliate_channel rch ON rch.affiliate_channel_id = r.affiliate_channel_id WHERE 1=1 {$w} GROUP BY k");
-        $q->execute($args);
-        $groups = [];
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $gr = &self::g($groups, (string)$r['k']);
-            $gr['referrals'] = (int)$r['n'];
-            unset($gr);
+        $groups = self::aggregate($db, $scope, $f, $g);
+        $all = $g === 'none' ? $groups : self::aggregate($db, $scope, $f, 'none');
+        if ($g === 'period' && $f['period'] === 'day' && $f['from'] !== null && $f['to'] !== null) {
+            // daily series: every day in the range, zero-filled
+            for ($d = new DateTimeImmutable($f['from'], new DateTimeZone('UTC')); $d->format('Y-m-d') <= $f['to']; $d = $d->modify('+1 day')) {
+                self::g($groups, $d->format('Y-m-d'));
+            }
         }
-        // conversions (by converted_at)
-        $args = [];
-        $w = self::scopeSql($scope, $args) . self::rangeSql('r.converted_at', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args);
-        $q = $db->prepare("SELECT {$convKey} AS k, COUNT(*) AS n FROM affiliate_referral r JOIN affiliate a ON a.affiliate_id = r.affiliate_id
-                            LEFT JOIN affiliate_channel rch ON rch.affiliate_channel_id = r.affiliate_channel_id WHERE r.converted_at IS NOT NULL {$w} GROUP BY k");
-        $q->execute($args);
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $gr = &self::g($groups, (string)$r['k']);
-            $gr['conversions'] = (int)$r['n'];
-            unset($gr);
-        }
-        // commissions (by created, per status)
-        $args = [];
-        $w = self::scopeSql($scope, $args) . self::rangeSql('c.created', $f, $args) . self::channelSql('c.affiliate_channel_id', $f, $args);
-        $q = $db->prepare("SELECT {$comKey} AS k, c.status, COUNT(*) AS n, " . self::money('c.commission') . " AS amt, " . self::money('c.net_paid') . " AS net
-                             FROM affiliate_commission c JOIN affiliate a ON a.affiliate_id = c.affiliate_id
-                             LEFT JOIN affiliate_channel cch ON cch.affiliate_channel_id = c.affiliate_channel_id WHERE 1=1 {$w} GROUP BY k, c.status");
-        $q->execute($args);
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $gr = &self::g($groups, (string)$r['k']);
-            $gr['commission'][(string)$r['status']] = ['count' => (int)$r['n'], 'amount' => (string)$r['amt'], 'net_paid' => (string)$r['net']];
-            unset($gr);
-        }
-        // totals straight from the ledger (not summed in PHP)
-        $totals = self::totals($db, $scope, $f);
+        $totals = self::finishGroup($all['all'] ?? ['referrals' => 0, 'visitors' => 0, 'clicks' => 0, 'conversions' => 0, 'paid' => 0, 'commission' => []]);
+        $totals['basis'] = 'clicks by click day (UTC), referrals (new visitors) by first click, signups by converted_at, paid_clients by first paid invoice, commissions by created; commission_earned excludes reversed';
 
         ksort($groups, SORT_STRING);
         $keys = array_keys($groups);
@@ -405,12 +436,115 @@ final class DwAffiliateReport
         return $out;
     }
 
+    /**
+     * All funnel and money counters, keyed by the group. $g: period | code | channel | affiliate | none | one of DIMENSIONS.
+     * @return array<string,array<string,mixed>>
+     */
+    private static function aggregate(PDO $db, array $scope, array $f, string $g): array
+    {
+        $period = $f['period'];
+        $dim = in_array($g, self::DIMENSIONS, true);
+        $key = static fn(string $r, string $ch) => match ($g) {
+            'code' => "CONCAT({$r}.affiliate_id, '|', COALESCE({$r}.affiliate_channel_id, ''))",
+            'channel' => "COALESCE({$ch}.type, 'main_link')",
+            'affiliate' => "{$r}.affiliate_id",
+            'none' => "'all'",
+            default => $dim ? self::dimExpr($g, $r) : "'all'",
+        };
+        $refKey = $g === 'period' ? self::bucket('r.created', $period) : $key('r', 'rch');
+        $groups = [];
+        $from = "FROM affiliate_referral r JOIN affiliate a ON a.affiliate_id = r.affiliate_id
+                 LEFT JOIN affiliate_channel rch ON rch.affiliate_channel_id = r.affiliate_channel_id";
+
+        // referrals = new visitors, by first click
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::rangeSql('r.created', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args) . self::dimSql('r', $f, $args);
+        $q = $db->prepare("SELECT {$refKey} AS k, COUNT(*) AS n, COUNT(DISTINCT r.visitor_token) AS v {$from} WHERE 1=1 {$w} GROUP BY k");
+        $q->execute($args);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $gr = &self::g($groups, (string)$r['k']);
+            $gr['referrals'] = (int)$r['n'];
+            $gr['visitors'] = (int)$r['v'];
+            unset($gr);
+        }
+        // clicks, by click day (UTC)
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::channelSql('r.affiliate_channel_id', $f, $args) . self::dimSql('r', $f, $args, true);
+        if ($f['sub_id'] !== null) {
+            $w .= ' AND d.sub_id = ?';   // clicks carry the tag they arrived with
+            $args[] = $f['sub_id'];
+        }
+        if ($f['from'] !== null) {
+            $w .= ' AND d.day >= ?';
+            $args[] = $f['from'];
+        }
+        if ($f['to'] !== null) {
+            $w .= ' AND d.day <= ?';
+            $args[] = $f['to'];
+        }
+        $clickKey = $g === 'period' ? self::bucketDay('d.day', $period) : ($g === 'sub_id' ? 'd.sub_id' : $key('r', 'rch'));
+        $q = $db->prepare("SELECT {$clickKey} AS k, CAST(SUM(d.clicks) AS UNSIGNED) AS n FROM affiliate_click_daily d JOIN affiliate_referral r ON r.id = d.referral_id
+                            JOIN affiliate a ON a.affiliate_id = r.affiliate_id LEFT JOIN affiliate_channel rch ON rch.affiliate_channel_id = r.affiliate_channel_id
+                            WHERE 1=1 {$w} GROUP BY k");
+        $q->execute($args);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $gr = &self::g($groups, (string)$r['k']);
+            $gr['clicks'] = (int)$r['n'];
+            unset($gr);
+        }
+        // signups (conversions), by converted_at
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::rangeSql('r.converted_at', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args) . self::dimSql('r', $f, $args);
+        $convKey = $g === 'period' ? self::bucket('r.converted_at', $period) : $key('r', 'rch');
+        $q = $db->prepare("SELECT {$convKey} AS k, COUNT(*) AS n {$from} WHERE r.converted_at IS NOT NULL {$w} GROUP BY k");
+        $q->execute($args);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $gr = &self::g($groups, (string)$r['k']);
+            $gr['conversions'] = (int)$r['n'];
+            unset($gr);
+        }
+        // paid clients, by their first non-reversed paid invoice
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::rangeSql('pf.fp', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args) . self::dimSql('r', $f, $args);
+        $paidKey = $g === 'period' ? self::bucket('pf.fp', $period) : $key('r', 'rch');
+        $q = $db->prepare("SELECT {$paidKey} AS k, COUNT(*) AS n {$from} JOIN " . self::PAID_SUBQUERY . " pf ON pf.rid = r.id WHERE 1=1 {$w} GROUP BY k");
+        $q->execute($args);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $gr = &self::g($groups, (string)$r['k']);
+            $gr['paid'] = (int)$r['n'];
+            unset($gr);
+        }
+        // commissions (by created, per status); tags come from the referral the subscription was attributed to
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::rangeSql('c.created', $f, $args) . self::channelSql('c.affiliate_channel_id', $f, $args) . self::dimSql('cr', $f, $args);
+        $comKey = $g === 'period' ? self::bucket('c.created', $period) : $key($dim ? 'cr' : 'c', 'cch');
+        $q = $db->prepare("SELECT {$comKey} AS k, c.status, COUNT(*) AS n, " . self::money('c.commission') . " AS amt, " . self::money('c.net_paid') . " AS net
+                             FROM affiliate_commission c JOIN affiliate a ON a.affiliate_id = c.affiliate_id
+                             LEFT JOIN affiliate_channel cch ON cch.affiliate_channel_id = c.affiliate_channel_id
+                             LEFT JOIN affiliate_subscription cs ON cs.id = c.affiliate_subscription_id
+                             LEFT JOIN affiliate_referral cr ON cr.id = cs.referral_id
+                            WHERE 1=1 {$w} GROUP BY k, c.status");
+        $q->execute($args);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $gr = &self::g($groups, (string)$r['k']);
+            $gr['commission'][(string)$r['status']] = ['count' => (int)$r['n'], 'amount' => (string)$r['amt'], 'net_paid' => (string)$r['net']];
+            unset($gr);
+        }
+        return $groups;
+    }
+
     private static function &g(array &$groups, string $k): array
     {
         if (!isset($groups[$k])) {
-            $groups[$k] = ['referrals' => 0, 'conversions' => 0, 'commission' => []];
+            $groups[$k] = ['referrals' => 0, 'visitors' => 0, 'clicks' => 0, 'conversions' => 0, 'paid' => 0, 'commission' => []];
         }
         return $groups[$k];
+    }
+
+    /** Percent with 2 decimals as a string, or null when the denominator is 0. */
+    private static function pct(int $n, int $d): ?string
+    {
+        return $d > 0 ? number_format($n * 100 / $d, 2, '.', '') : null;
     }
 
     private static function finishGroup(array $gr): array
@@ -418,49 +552,35 @@ final class DwAffiliateReport
         $by = [];
         $earned = '0.00';
         $net = '0.00';
+        $cnt = 0;
         foreach (self::STATUSES as $s) {
             $x = $gr['commission'][$s] ?? ['count' => 0, 'amount' => '0.00', 'net_paid' => '0.00'];
             $by[$s] = ['count' => $x['count'], 'amount' => $x['amount']];
+            $cnt += $x['count'];
             if ($s !== 'reversed') {
                 $earned = self::add($earned, $x['amount']);
                 $net = self::add($net, $x['net_paid']);
             }
         }
-        return ['referrals' => $gr['referrals'], 'conversions' => $gr['conversions'], 'commission_by_status' => $by,
-            'commission_earned' => $earned, 'net_paid_by_clients' => $net];
-    }
-
-    private static function totals(PDO $db, array $scope, array $f): array
-    {
-        $args = [];
-        $w = self::scopeSql($scope, $args) . self::rangeSql('r.created', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args);
-        $q = $db->prepare("SELECT COUNT(*) FROM affiliate_referral r JOIN affiliate a ON a.affiliate_id = r.affiliate_id WHERE 1=1 {$w}");
-        $q->execute($args);
-        $refs = (int)$q->fetchColumn();
-        $args = [];
-        $w = self::scopeSql($scope, $args) . self::rangeSql('r.converted_at', $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args);
-        $q = $db->prepare("SELECT COUNT(*) FROM affiliate_referral r JOIN affiliate a ON a.affiliate_id = r.affiliate_id WHERE r.converted_at IS NOT NULL {$w}");
-        $q->execute($args);
-        $conv = (int)$q->fetchColumn();
-        $args = [];
-        $w = self::scopeSql($scope, $args) . self::rangeSql('c.created', $f, $args) . self::channelSql('c.affiliate_channel_id', $f, $args);
-        $q = $db->prepare("SELECT c.status, COUNT(*) AS n, " . self::money('c.commission') . " AS amt FROM affiliate_commission c JOIN affiliate a ON a.affiliate_id = c.affiliate_id WHERE 1=1 {$w} GROUP BY c.status");
-        $q->execute($args);
-        $by = [];
-        foreach (self::STATUSES as $s) {
-            $by[$s] = ['count' => 0, 'amount' => '0.00'];
-        }
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $by[(string)$r['status']] = ['count' => (int)$r['n'], 'amount' => (string)$r['amt']];
-        }
-        $args2 = [];
-        $w2 = self::scopeSql($scope, $args2) . self::rangeSql('c.created', $f, $args2) . self::channelSql('c.affiliate_channel_id', $f, $args2);
-        $q = $db->prepare("SELECT " . self::money('c.commission') . " AS earned, " . self::money('c.net_paid') . " AS net FROM affiliate_commission c JOIN affiliate a ON a.affiliate_id = c.affiliate_id WHERE c.status <> 'reversed' {$w2}");
-        $q->execute($args2);
-        $e = $q->fetch(PDO::FETCH_ASSOC) ?: ['earned' => '0.00', 'net' => '0.00'];
-        return ['referrals' => $refs, 'conversions' => $conv, 'commission_by_status' => $by,
-            'commission_earned' => (string)$e['earned'], 'net_paid_by_clients' => (string)$e['net'],
-            'basis' => 'referrals by created, conversions by converted_at, commissions by created; commission_earned excludes reversed'];
+        $clicks = (int)$gr['clicks'];
+        $paid = (int)$gr['paid'];
+        $earnedCents = (int)round((float)$earned * 100);
+        return [
+            'clicks' => $clicks,
+            'unique_visitors' => (int)$gr['visitors'],
+            'referrals' => (int)$gr['referrals'],
+            'signups' => (int)$gr['conversions'],
+            'conversions' => (int)$gr['conversions'],
+            'paid_clients' => $paid,
+            'signup_rate_percent' => self::pct((int)$gr['conversions'], $clicks),
+            'paid_rate_percent' => self::pct($paid, $clicks),
+            'commission_by_status' => $by,
+            'commission_earned' => $earned,
+            'net_paid_by_clients' => $net,
+            'epc' => $clicks > 0 ? number_format($earnedCents / 100 / $clicks, 4, '.', '') : null,
+            'avg_commission_per_paid_client' => $paid > 0 ? number_format($earnedCents / 100 / $paid, 2, '.', '') : null,
+            'refund_rate_percent' => self::pct((int)$by['reversed']['count'], $cnt),
+        ];
     }
 
     private static function affiliateCounts(PDO $db, array $scope, array $f): array
@@ -481,10 +601,11 @@ final class DwAffiliateReport
     {
         $out = [];
         foreach ($keys as $k) {
-            $out[$k] = match ($g) {
-                'period' => ['period_start' => $k, 'period' => null],
-                'channel' => ['channel_type' => $k],
-                'none' => ['group' => 'all'],
+            $out[$k] = match (true) {
+                $g === 'period' => ['period_start' => $k],
+                $g === 'channel' => ['channel_type' => $k],
+                $g === 'none' => ['group' => 'all'],
+                in_array($g, self::DIMENSIONS, true) => [$g => $k === '' ? null : $k],
                 default => [],
             };
         }
@@ -528,7 +649,7 @@ final class DwAffiliateReport
     {
         $args = [];
         $col = $conversionsOnly ? 'r.converted_at' : 'r.created';
-        $w = self::scopeSql($scope, $args) . self::rangeSql($col, $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args);
+        $w = self::scopeSql($scope, $args) . self::rangeSql($col, $f, $args) . self::channelSql('r.affiliate_channel_id', $f, $args) . self::dimSql('r', $f, $args);
         if ($conversionsOnly) {
             $w .= ' AND r.converted_at IS NOT NULL';
         } elseif ($f['converted'] !== null) {
@@ -542,7 +663,14 @@ final class DwAffiliateReport
         $lim = $f['limit'] + 1;
         $q = $db->prepare(
             "SELECT r.id, r.affiliate_id, r.affiliate_channel_id, r.commission_percent, r.source_type, r.landing_url, r.referrer,
-                    r.utm_source, r.utm_medium, r.utm_campaign, CONVERT_TZ(r.converted_at, @@session.time_zone, '+00:00') AS converted_at, r.converted_person_id, CONVERT_TZ(r.created, @@session.time_zone, '+00:00') AS created, CONVERT_TZ(r.updated, @@session.time_zone, '+00:00') AS updated,
+                    r.utm_source, r.utm_medium, r.utm_campaign, r.utm_term, r.utm_content, r.sub_id, r.click_count, r.converted_reference_type,
+                    CONVERT_TZ(r.first_seen, @@session.time_zone, '+00:00') AS first_seen,
+                    CONVERT_TZ(COALESCE(r.last_click_at, r.first_seen), @@session.time_zone, '+00:00') AS last_click_at,
+                    (SELECT CONVERT_TZ(MIN(c.created), @@session.time_zone, '+00:00') FROM affiliate_commission c JOIN affiliate_subscription s ON s.id = c.affiliate_subscription_id
+                      WHERE s.referral_id = r.id AND c.status <> 'reversed') AS first_paid,
+                    (SELECT " . self::money('c.commission') . " FROM affiliate_commission c JOIN affiliate_subscription s ON s.id = c.affiliate_subscription_id
+                      WHERE s.referral_id = r.id AND c.status <> 'reversed') AS earned,
+                    CONVERT_TZ(r.converted_at, @@session.time_zone, '+00:00') AS converted_at, r.converted_person_id, CONVERT_TZ(r.created, @@session.time_zone, '+00:00') AS created, CONVERT_TZ(r.updated, @@session.time_zone, '+00:00') AS updated,
                     ch.type AS channel_type, p.first_name AS aff_first, p.last_name AS aff_last
                FROM affiliate_referral r JOIN affiliate a ON a.affiliate_id = r.affiliate_id JOIN person p ON p.id = a.person_id
                LEFT JOIN affiliate_channel ch ON ch.affiliate_channel_id = r.affiliate_channel_id
@@ -565,7 +693,20 @@ final class DwAffiliateReport
                 'utm_source' => $r['utm_source'] !== null ? (string)$r['utm_source'] : null,
                 'utm_medium' => $r['utm_medium'] !== null ? (string)$r['utm_medium'] : null,
                 'utm_campaign' => $r['utm_campaign'] !== null ? (string)$r['utm_campaign'] : null,
+                'utm_term' => $r['utm_term'] !== null ? (string)$r['utm_term'] : null,
+                'utm_content' => $r['utm_content'] !== null ? (string)$r['utm_content'] : null,
+                'sub_id' => $r['sub_id'] !== null ? (string)$r['sub_id'] : null,
+                'clicks' => (int)$r['click_count'],
+                'first_click_at' => self::iso($r['first_seen']),
+                'last_click_at' => self::iso($r['last_click_at']),
                 'commission_percent' => (string)$r['commission_percent'],
+                'funnel_stage' => $r['first_paid'] !== null ? 'paid' : ($r['converted_at'] !== null ? 'signup' : 'click'),
+                'signed_up' => $r['converted_at'] !== null,
+                'signed_up_at' => self::iso($r['converted_at']),
+                'conversion_type' => $r['converted_reference_type'] !== null ? (string)$r['converted_reference_type'] : null,
+                'paid' => $r['first_paid'] !== null,
+                'first_paid_at' => self::iso($r['first_paid']),
+                'commission_earned' => (string)($r['earned'] ?? '0.00'),
                 'converted' => $r['converted_at'] !== null,
                 'converted_at' => self::iso($r['converted_at']),
                 'created_at' => self::iso($r['created']),
@@ -646,11 +787,13 @@ final class DwAffiliateReport
         $lim = $f['limit'] + 1;
         $q = $db->prepare(
             "SELECT c.id, c.affiliate_id, c.affiliate_channel_id, c.affiliate_subscription_id, c.owner_person_id, c.gross, c.discount, c.net_paid,
-                    c.rate, c.commission, c.status, CONVERT_TZ(c.reversed_at, @@session.time_zone, '+00:00') AS reversed_at, CONVERT_TZ(c.created, @@session.time_zone, '+00:00') AS created, CONVERT_TZ(c.updated, @@session.time_zone, '+00:00') AS updated, a.person_id AS aff_person, ch.type AS channel_type,
+                    CAST(c.rate * 100 AS DECIMAL(6,2)) AS rate_pct, cs.referral_id AS referral_id, cr.sub_id AS sub_id, c.commission, c.status, CONVERT_TZ(c.reversed_at, @@session.time_zone, '+00:00') AS reversed_at, CONVERT_TZ(c.created, @@session.time_zone, '+00:00') AS created, CONVERT_TZ(c.updated, @@session.time_zone, '+00:00') AS updated, a.person_id AS aff_person, ch.type AS channel_type,
                     op.first_name AS owner_first, op.last_name AS owner_last
                FROM affiliate_commission c JOIN affiliate a ON a.affiliate_id = c.affiliate_id
                LEFT JOIN affiliate_channel ch ON ch.affiliate_channel_id = c.affiliate_channel_id
                LEFT JOIN person op ON op.id = c.owner_person_id
+               LEFT JOIN affiliate_subscription cs ON cs.id = c.affiliate_subscription_id
+               LEFT JOIN affiliate_referral cr ON cr.id = cs.referral_id
               WHERE 1=1 {$w} ORDER BY c.updated, c.id LIMIT {$lim}"
         );
         $q->execute($args);
@@ -669,7 +812,9 @@ final class DwAffiliateReport
                 'gross' => (string)$r['gross'],
                 'discount' => (string)$r['discount'],
                 'net_paid' => (string)$r['net_paid'],
-                'rate_percent' => (string)$r['rate'],
+                'rate_percent' => (string)$r['rate_pct'],
+                'referral_id' => $r['referral_id'] !== null ? (string)$r['referral_id'] : null,
+                'sub_id' => $r['sub_id'] !== null ? (string)$r['sub_id'] : null,
                 'commission' => (string)$r['commission'],
                 'currency' => self::CURRENCY,
                 'payee' => (string)$r['owner_person_id'] === (string)$r['aff_person'] ? 'affiliate' : 'transferred_owner',
@@ -689,6 +834,153 @@ final class DwAffiliateReport
         }
         return ['ok' => true, 'total' => $total, 'totals_by_status' => $by, 'count' => count($rows), 'commissions' => $rows, 'next_cursor' => $next,
             'order' => 'updated_at, then id (ascending)', 'sync_note' => 'For incremental sync pass updated_after = the largest updated_at you stored, then follow next_cursor until it is null.'];
+    }
+
+    /** SQL for the state of a ledger row: held (not yet payable), payable (waiting for the monthly run), in_payout, paid, void. */
+    private const LEDGER_STATE_SQL = "CASE WHEN l.status = 'void' THEN 'void'
+        WHEN l.payout_item_id IS NULL THEN IF(l.payable_at <= NOW(), 'payable', 'held')
+        WHEN i.status = 'SUCCESS' THEN 'paid' ELSE 'in_payout' END";
+
+    /**
+     * Every balance movement: the portions of each commission (held until payable), and clawbacks (negative) for refunds
+     * after payout, with the state of each and the payout it went into (refs #98).
+     */
+    private static function ledger(PDO $db, array $scope, array $f): array
+    {
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::rangeSql('l.created', $f, $args);
+        $join = "FROM affiliate_ledger l JOIN affiliate a ON a.affiliate_id = l.affiliate_id
+                 LEFT JOIN affiliate_payout_item i ON i.id = l.payout_item_id
+                 LEFT JOIN affiliate_payout_batch b ON b.id = i.batch_id";
+        $state = self::LEDGER_STATE_SQL;
+        $targs = $args;
+        $tw = $w;
+        $q = $db->prepare("SELECT {$state} AS st, COUNT(*) AS n, CAST(COALESCE(SUM(l.amount), 0) AS DECIMAL(14,2)) AS amt {$join} WHERE 1=1 {$tw} GROUP BY st");
+        $q->execute($targs);
+        $by = [];
+        foreach (self::LEDGER_STATES as $s) {
+            $by[$s] = ['count' => 0, 'amount' => '0.00'];
+        }
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $by[(string)$r['st']] = ['count' => (int)$r['n'], 'amount' => (string)$r['amt']];
+        }
+        if ($f['state'] !== null) {
+            $w .= " AND ({$state}) = ?";
+            $args[] = $f['state'];
+        }
+        $total = $f['state'] !== null ? $by[$f['state']]['count'] : array_sum(array_column($by, 'count'));
+        $w .= self::syncSql('l.updated', 'l.id', $f, $args);
+        $lim = $f['limit'] + 1;
+        $q = $db->prepare(
+            "SELECT l.id, l.affiliate_id, l.commission_id, l.kind, l.portion, l.amount, l.trust_at_payment, {$state} AS st,
+                    CONVERT_TZ(l.payable_at, @@session.time_zone, '+00:00') AS payable_at, CONVERT_TZ(l.paid_at, @@session.time_zone, '+00:00') AS client_paid_at,
+                    CONVERT_TZ(l.created, @@session.time_zone, '+00:00') AS created, CONVERT_TZ(l.updated, @@session.time_zone, '+00:00') AS updated,
+                    i.id AS item_id, i.status AS item_status, b.id AS batch_id, b.period AS period
+               {$join} WHERE 1=1 {$w} ORDER BY l.updated, l.id LIMIT {$lim}"
+        );
+        $q->execute($args);
+        $all = $q->fetchAll(PDO::FETCH_ASSOC);
+        $more = count($all) > $f['limit'];
+        $all = array_slice($all, 0, $f['limit']);
+        $rows = [];
+        foreach ($all as $r) {
+            $rows[] = [
+                'ledger_id' => (string)$r['id'],
+                'affiliate_id' => (string)$r['affiliate_id'],
+                'commission_id' => $r['commission_id'] !== null ? (string)$r['commission_id'] : null,
+                'kind' => (string)$r['kind'],
+                'portion' => (int)$r['portion'],
+                'amount' => (string)$r['amount'],
+                'currency' => self::CURRENCY,
+                'state' => (string)$r['st'],
+                'trust_at_payment' => $r['trust_at_payment'] !== null ? (string)$r['trust_at_payment'] : null,
+                'client_paid_at' => self::iso($r['client_paid_at']),
+                'payable_at' => self::iso($r['payable_at']),
+                'payout' => $r['item_id'] !== null ? ['payout_item_id' => (string)$r['item_id'], 'payout_batch_id' => (string)$r['batch_id'], 'period' => (string)$r['period'], 'status' => (string)$r['item_status']] : null,
+                'created_at' => self::iso($r['created']),
+                'updated_at' => self::iso($r['updated']),
+            ];
+        }
+        $next = null;
+        if ($more && $all !== []) {
+            $last = end($all);
+            $next = self::encodeCursor(['k' => 'u', 't' => substr((string)$last['updated'], 0, 19), 'i' => (string)$last['id']]);
+        }
+        return ['ok' => true, 'total' => $total, 'totals_by_state' => $by, 'count' => count($rows), 'ledger' => $rows, 'next_cursor' => $next,
+            'order' => 'updated_at, then id (ascending)',
+            'state_note' => 'held = not payable yet (see payable_at); payable = counts in payable_now, goes out in the next monthly run; in_payout = sent to PayPal, not yet delivered; paid = PayPal delivered it; void = cancelled before payout. Clawbacks have a negative amount and net against later payouts.',
+            'sync_note' => 'For incremental sync pass updated_after = the largest updated_at you stored, then follow next_cursor until it is null.'];
+    }
+
+    /** What an affiliate payout item status means, in plain words. */
+    public static function payoutStatusMeaning(string $status): string
+    {
+        return match (strtoupper($status)) {
+            'SUCCESS' => 'Paid: PayPal delivered the money.',
+            'UNCLAIMED' => 'PayPal has no account for this email yet. Create or confirm the PayPal account for it: unclaimed money is returned after 30 days and goes back into your balance.',
+            'PENDING', 'PROCESSING', 'ONHOLD', 'NEW', 'QUEUED' => 'PayPal is still processing this payout. It counts as in payout, not paid, until PayPal says SUCCESS.',
+            'FAILED', 'RETURNED', 'BLOCKED', 'REFUNDED', 'REVERSED', 'DENIED', 'CANCELED' => 'Not delivered: the amount went back into your balance and carries forward to the next monthly payout.',
+            default => 'Status reported by PayPal.',
+        };
+    }
+
+    /** The affiliate's PayPal payout history: one row per monthly payout item (refs #98). */
+    private static function payouts(PDO $db, array $scope, array $f): array
+    {
+        $args = [];
+        $w = self::scopeSql($scope, $args) . self::rangeSql('b.created', $f, $args);
+        $join = "FROM affiliate_payout_item i JOIN affiliate_payout_batch b ON b.id = i.batch_id JOIN affiliate a ON a.affiliate_id = i.affiliate_id";
+        $tq = $db->prepare("SELECT i.status, COUNT(*) AS n, CAST(COALESCE(SUM(i.amount), 0) AS DECIMAL(14,2)) AS amt {$join} WHERE 1=1 {$w} GROUP BY i.status");
+        $tq->execute($args);
+        $by = [];
+        $total = 0;
+        foreach ($tq->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $by[(string)$r['status']] = ['count' => (int)$r['n'], 'amount' => (string)$r['amt']];
+            $total += (int)$r['n'];
+        }
+        $w .= self::syncSql('i.updated', 'i.id', $f, $args);
+        $lim = $f['limit'] + 1;
+        $q = $db->prepare(
+            "SELECT i.id, i.batch_id, i.affiliate_id, i.amount, i.receiver_email, i.status, i.error,
+                    b.period, b.env, b.status AS batch_status,
+                    CONVERT_TZ(b.sent_at, @@session.time_zone, '+00:00') AS sent_at, CONVERT_TZ(b.synced_at, @@session.time_zone, '+00:00') AS synced_at,
+                    CONVERT_TZ(i.created, @@session.time_zone, '+00:00') AS created, CONVERT_TZ(i.updated, @@session.time_zone, '+00:00') AS updated
+               {$join} WHERE 1=1 {$w} ORDER BY i.updated, i.id LIMIT {$lim}"
+        );
+        $q->execute($args);
+        $all = $q->fetchAll(PDO::FETCH_ASSOC);
+        $more = count($all) > $f['limit'];
+        $all = array_slice($all, 0, $f['limit']);
+        $rows = [];
+        foreach ($all as $r) {
+            $rows[] = [
+                'payout_item_id' => (string)$r['id'],
+                'payout_batch_id' => (string)$r['batch_id'],
+                'affiliate_id' => (string)$r['affiliate_id'],
+                'period' => (string)$r['period'],
+                'environment' => (string)$r['env'],
+                'amount' => (string)$r['amount'],
+                'currency' => self::CURRENCY,
+                'status' => (string)$r['status'],
+                'status_meaning' => self::payoutStatusMeaning((string)$r['status']),
+                'counts_as_paid' => strtoupper((string)$r['status']) === 'SUCCESS',
+                'payout_email' => DwAffiliate::maskEmail((string)$r['receiver_email']),
+                'error' => $r['error'] !== null ? (string)$r['error'] : null,
+                'batch_status' => (string)$r['batch_status'],
+                'sent_at' => self::iso($r['sent_at']),
+                'synced_at' => self::iso($r['synced_at']),
+                'created_at' => self::iso($r['created']),
+                'updated_at' => self::iso($r['updated']),
+            ];
+        }
+        $next = null;
+        if ($more && $all !== []) {
+            $last = end($all);
+            $next = self::encodeCursor(['k' => 'u', 't' => substr((string)$last['updated'], 0, 19), 'i' => (string)$last['id']]);
+        }
+        return ['ok' => true, 'total' => $total, 'totals_by_status' => $by === [] ? new stdClass() : $by, 'count' => count($rows), 'payouts' => $rows, 'next_cursor' => $next,
+            'order' => 'updated_at, then id (ascending)',
+            'sync_note' => 'For incremental sync pass updated_after = the largest updated_at you stored, then follow next_cursor until it is null.'];
     }
 
     private static function transfers(PDO $db, array $scope, array $f): array
@@ -758,7 +1050,7 @@ final class DwAffiliateReport
 
     public static function listKey(array $report): ?string
     {
-        foreach (['referrals', 'conversions', 'commissions', 'transfers', 'groups'] as $k) {
+        foreach (['referrals', 'conversions', 'commissions', 'ledger', 'payouts', 'transfers', 'groups'] as $k) {
             if (isset($report[$k]) && is_array($report[$k]) && array_is_list($report[$k])) {
                 return $k;
             }
@@ -847,7 +1139,8 @@ final class DwAffiliateReport
         if (!is_string($url) || $url === '') {
             return null;
         }
-        $h = parse_url($url, PHP_URL_HOST);
+        // landing_url is stored as host + path with no scheme (DwAffiliate::requestLandingUrl); referrer has one.
+        $h = parse_url(preg_match('~^[a-z][a-z0-9+.-]*://~i', $url) ? $url : 'https://' . $url, PHP_URL_HOST);
         return is_string($h) ? strtolower($h) : null;
     }
 

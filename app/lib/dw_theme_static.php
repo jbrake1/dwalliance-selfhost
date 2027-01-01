@@ -1,14 +1,34 @@
 <?php
 declare(strict_types=1);
-// Serves a few static text files with the configured brand (refs #79). The hosted service does not use
-// this: its nginx serves the files as they are. A self-host nginx routes the paths below here, so the
-// published API specs and the JS client name the operator's own hosts (lib/DwBrand.php).
 require_once __DIR__ . '/DwBrand.php';
 
 $files = [
-    '/openapi/files.json' => ['openapi/files.json', 'application/json'],
+    '/openapi/account_setup.json' => ['openapi/account_setup.json', 'application/json'],
+    '/openapi/address.json' => ['openapi/address.json', 'application/json'],
     '/openapi/affiliate.json' => ['openapi/affiliate.json', 'application/json'],
+    '/openapi/crm.json' => ['openapi/crm.json', 'application/json'],
+    '/openapi/crm_details.json' => ['openapi/crm_details.json', 'application/json'],
+    '/openapi/customer_session.json' => ['openapi/customer_session.json', 'application/json'],
+    '/openapi/dns.json' => ['openapi/dns.json', 'application/json'],
+    '/openapi/domain.json' => ['openapi/domain.json', 'application/json'],
+    '/openapi/email.json' => ['openapi/email.json', 'application/json'],
+    '/openapi/email_relay.json' => ['openapi/email_relay.json', 'application/json'],
+    '/openapi/employees.json' => ['openapi/employees.json', 'application/json'],
+    '/openapi/end_user_account_setup.json' => ['openapi/end_user_account_setup.json', 'application/json'],
+    '/openapi/files.json' => ['openapi/files.json', 'application/json'],
+    '/openapi/index.json' => ['openapi/index.json', 'application/json'],
+    '/openapi/link_tree.json' => ['openapi/link_tree.json', 'application/json'],
+    '/openapi/newsletter.json' => ['openapi/newsletter.json', 'application/json'],
+    '/openapi/note_files.json' => ['openapi/note_files.json', 'application/json'],
+    '/openapi/notes.json' => ['openapi/notes.json', 'application/json'],
+    '/openapi/permissions.json' => ['openapi/permissions.json', 'application/json'],
+    '/openapi/relation.json' => ['openapi/relation.json', 'application/json'],
+    '/openapi/session.json' => ['openapi/session.json', 'application/json'],
+    '/openapi/store.json' => ['openapi/store.json', 'application/json'],
+    '/openapi/tasks.json' => ['openapi/tasks.json', 'application/json'],
+    '/openapi/teams.json' => ['openapi/teams.json', 'application/json'],
     '/js/dw/dw.js' => ['js/dw/dw.js', 'text/javascript'],
+    '/js/dw/dw-tasks.js' => ['js/dw/dw-tasks.js', 'text/javascript'],
 ];
 $path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
 $f = $files[$path] ?? null;

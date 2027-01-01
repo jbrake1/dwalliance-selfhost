@@ -90,7 +90,8 @@ if (DwAffiliateApi::hasBearer()) {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         jsonOut(405, ['ok' => false, 'error' => 'POST a JSON body with an action']);
     }
-    $scope = in_array($action, ['transfer_approve', 'transfer_reject'], true) ? DwAffiliateApi::SCOPE_TRANSFER : DwAffiliateApi::SCOPE_MANAGE;
+    // Trust decisions (refs #95) need the staff-only affiliate:transfer scope, like transfer approvals.
+    $scope = in_array($action, ['transfer_approve', 'transfer_reject', 'record_trust_check', 'set_trusted', 'revoke_trust'], true) ? DwAffiliateApi::SCOPE_TRANSFER : DwAffiliateApi::SCOPE_MANAGE;
     $bearer = DwAffiliateApi::context($db, $scope);
     $session = ['person_id' => $bearer['person_id'], 'brand' => $bearer['brand']];
 } else {
@@ -137,6 +138,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '') {
             $result = DwAffiliateApi::apiProgramSettings($db, $brand, $body, $personId);
         } elseif ($bearer !== null && $action === 'update_default_rate') {
             $result = DwAffiliate::setDefaultCommissionPercent($db, $brand, $body['percent'] ?? $body['default_commission_percent'] ?? null, $personId);
+        } elseif (in_array($action, ['trust_status', 'record_trust_check', 'set_trusted', 'revoke_trust', 'payout_run', 'payout_list', 'payout_sync'], true)) {
+            // Trust levels, holds and monthly payouts (refs #95). Who = the signed-in staff person.
+            require_once '/var/www/html/lib/DwAffiliatePayout.php';
+            $ref = (string)($body['affiliate'] ?? $body['affiliate_id'] ?? '');
+            if ($action === 'trust_status') {
+                $result = DwAffiliatePayout::staffTrustStatus($db, $brand, $ref);
+            } elseif ($action === 'record_trust_check') {
+                $result = DwAffiliatePayout::recordCheck($db, $brand, $ref, (string)($body['check'] ?? ''), (string)($body['result'] ?? ''),
+                    isset($body['notes']) ? (string)$body['notes'] : null, isset($body['checked_at']) ? (string)$body['checked_at'] : null, $personId, $via);
+            } elseif ($action === 'set_trusted') {
+                $result = DwAffiliatePayout::setTrusted($db, $brand, $ref, $personId, isset($body['note']) ? (string)$body['note'] : null);
+            } elseif ($action === 'revoke_trust') {
+                $result = DwAffiliatePayout::revokeTrust($db, $brand, $ref, $personId, isset($body['reason']) ? (string)$body['reason'] : null);
+            } elseif ($action === 'payout_list') {
+                $result = DwAffiliatePayout::listBatches($db, $brand, (int)($body['limit'] ?? 12));
+            } elseif ($action === 'payout_sync') {
+                $bid = trim((string)($body['batch_id'] ?? ''));
+                $result = $bid === '' ? ['ok' => true, 'status' => 'synced', 'batches' => DwAffiliatePayout::syncOpen($db, $brand)]
+                    : (($chk = $db->prepare('SELECT 1 FROM affiliate_payout_batch WHERE id = ? AND brand = ?')) && $chk->execute([$bid, $brand]) && $chk->fetchColumn()
+                        ? DwAffiliatePayout::sync($db, $bid) : ['ok' => false, 'http' => 404, 'error' => 'payout batch not found']);
+            } else {
+                $dry = !array_key_exists('dry_run', $body) || filter_var($body['dry_run'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
+                if (!$dry && $bearer !== null) {
+                    // Money only moves from a signed-in staff session or the cron; connected apps can plan (dry run).
+                    $result = ['ok' => false, 'http' => 403, 'error' => 'connected apps can only dry-run payouts; a signed-in staff member or the monthly job sends them'];
+                } else {
+                    $result = DwAffiliatePayout::run($db, $brand, ['period' => $body['period'] ?? null, 'as_of' => $body['as_of'] ?? null,
+                        'dry_run' => $dry, 'by' => $personId, 'via' => $via]);
+                }
+            }
         } elseif ($action === 'read') {
             $result = DwAffiliateApi::staffRead($db, $brand);
         } elseif ($action === 'report') {
@@ -302,7 +333,7 @@ $offer = is_array($gate) ? (array)($gate['offer'] ?? []) : [];
 $price = (string)($offer['price'] ?? DwAffiliate::GATE_PRICE_PLACEHOLDER);
 $state = is_array($gate) ? (string)($gate['state'] ?? '') : '';
 require_once '/var/www/html/lib/DwBrand.php';
-DwBrand::themeOutput(); // page text follows the configured brand (lib/DwBrand.php)
+DwBrand::themeOutput();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -336,7 +367,7 @@ DwBrand::themeOutput(); // page text follows the configured brand (lib/DwBrand.p
 <body>
 <main>
   <h1>Affiliate program</h1>
-  <p class="muted"><a href="/">Home</a> · <a href="/affiliate/join/">Join as an affiliate</a> · <a href="/permissions/">Permissions</a> · <a href="/session/login/">Sign in</a></p>
+  <p class="muted"><a href="/">Home</a> · <a href="/affiliate/join/">Join as an affiliate</a> · <a href="/affiliate/terms/">Affiliate Program Terms</a> · <a href="/permissions/">Permissions</a> · <a href="/session/login/">Sign in</a></p>
 <?php if (!$signedIn): ?>
   <div class="card">
     <h2>Sign in required</h2>
@@ -382,9 +413,6 @@ DwBrand::themeOutput(); // page text follows the configured brand (lib/DwBrand.p
       <input id="discount-months" name="client_discount_months" type="text" inputmode="numeric" value="<?= h($discountMonths) ?>" required>
       <label for="program-terms">Join-page terms (leave blank to use the generated default; mark any custom wording for legal review)</label>
       <textarea id="program-terms" name="terms" maxlength="20000" style="max-width:100%;min-height:8rem"><?= h($programTerms) ?></textarea>
-<?php if (DwConfig::get('AFFILIATE_TERMS_NOTICE') !== ''): ?>
-      <p class="muted" role="note"><strong><?= h(DwConfig::get('AFFILIATE_TERMS_NOTICE')) ?></strong></p>
-<?php endif; ?>
       <button type="submit">Save brand settings</button>
     </form>
   </div>

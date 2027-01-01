@@ -433,9 +433,11 @@ then
   if [ "$SIGNUP_COUNTRIES" = sanctions ]; then info "signup rule: replacing the untouched v0.1.0 default with the deny list (docs/signup-countries.md)"; install -m 640 -o www-data -g www-data "$T/trust.json" "$DATA/trust/config.json"; fi
 fi
 hostname -f 2>/dev/null > "$T/node" || hostname > "$T/node"; install -m 640 -o www-data -g www-data "$T/node" "$DATA/trust/node"
-for s in editlink.secret markup.secret affiliate-referral-salt; do
+for s in editlink.secret markup.secret affiliate-referral-salt ext.secret; do
   if [ ! -s "$DATA/$s" ]; then genhex 32 > "$T/$s"; install -m 600 -o www-data -g www-data "$T/$s" "$DATA/$s"; fi
 done
+if [ ! -s "$DATA/email_relay.key" ]; then openssl rand -base64 32 > "$T/email_relay.key"; install -m 600 -o www-data -g www-data "$T/email_relay.key" "$DATA/email_relay.key"; fi
+install -d -m 750 -o www-data -g www-data "$DATA/newsletter-captcha-used"
 render_tpl "$REL/config/data/email/magic_link_login.html" "$T/magic_link_login.html"; put_new "$T/magic_link_login.html" "$DATA/email/magic_link_login.html" 640
 put_new "$REL/config/data/email/magic_link_login.txt" "$DATA/email/magic_link_login.txt" 640
 # Email logo: a plain mark made for this install (replace it with your own 96x96 PNG). The DW Alliance logo
@@ -515,7 +517,7 @@ if [ "$DNS_ENABLE" = 1 ]; then
     svc enable dw-tinydns; svc restart dw-tinydns
   else
     pkill -x tinydns 2>/dev/null || true
-    ( set -a; . "$ETC/tinydns.env"; set +a; setsid /usr/sbin/tinydns >/dev/null 2>&1 < /dev/null & )
+    env $(cat "$ETC/tinydns.env") setsid /usr/sbin/tinydns >/dev/null 2>&1 < /dev/null &
     warn "no systemd: tinydns was started in the background and will not start again after a reboot"
   fi
   sleep 1

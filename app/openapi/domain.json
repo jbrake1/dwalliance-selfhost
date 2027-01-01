@@ -1,0 +1,131 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance domains",
+  "version": "1.0.0",
+  "description": "Claim, list and release domain names for a company on the session brand.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/domain/ (read-only).\n\nsession: Required. Send session and brand. Brand must match the session. Module DOMAIN and the right for the action."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/domain/"
+ },
+ "paths": {
+  "/domain/": {
+   "get": {
+    "operationId": "DomainHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Domain",
+    "summary": "DW Alliance domains: create, read, delete",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "delete"
+          ],
+          "description": "create, read, or delete"
+         },
+         "session": {
+          "type": "string",
+          "description": "JSON field session or cookie session"
+         },
+         "brand": {
+          "type": "string",
+          "description": "required, must match the session brand"
+         },
+         "rights": {
+          "type": "string",
+          "description": "module DOMAIN and the right for the action: CREATE, READ, or DELETE"
+         },
+         "company_id": {
+          "type": "string",
+          "description": "required. The session person must have a relation to this company"
+         },
+         "domain_name": {
+          "type": "string",
+          "description": "create and delete: required, for example example.com. read: optional filter"
+         },
+         "include_www": {
+          "type": "string",
+          "description": "create and delete: optional, default true. Also claims or releases www.<domain_name>"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/domain/index.php). Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create": "company_id and domain_name. Claims the name and www.<name>. A leading www. is removed first. Names already claimed by this company are returned as already_owned.",
+  "read": "company_id. Optional domain_name. Lists the names this company has claimed on this brand.",
+  "delete": "company_id and domain_name. Releases the name and www.<name>. Refused while /dns still has records in that zone on this brand."
+ },
+ "x-live-help": {
+  "path": "/domain",
+  "session": "Required. Send session and brand. Brand must match the session. Module DOMAIN and the right for the action.",
+  "what": "Claims a domain name for a company on this brand. A claimed name serves the brand PUBLIC /files at https://<name>/ once DNS and hosting point at DW Alliance, and lets /dns manage records in that zone.",
+  "actions": {
+   "create": "company_id and domain_name. Claims the name and www.<name>. A leading www. is removed first. Names already claimed by this company are returned as already_owned.",
+   "read": "company_id. Optional domain_name. Lists the names this company has claimed on this brand.",
+   "delete": "company_id and domain_name. Releases the name and www.<name>. Refused while /dns still has records in that zone on this brand."
+  },
+  "refused": [
+   "Names claimed by another company or brand, and names under or above a name another company or brand claimed.",
+   "app.dwalliance.com, localhost, IP addresses, and .lan names.",
+   "Protected platform names: app.dwalliance.com, ns1.dwalliance.com, ns2.dwalliance.com, ns3.dwalliance.com, mail.dwalliance.com, store.dwalliance.com, and every name under them."
+  ],
+  "returns": "domain_id, domain_name, and status for each name. Never codes or session ids.",
+  "examples": {
+   "create": "const res = await fetch('/domain/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain_name: 'example.com' }) }).then(r => r.json());",
+   "read": "const res = await fetch('/domain/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID' }) }).then(r => r.json());",
+   "delete": "const res = await fetch('/domain/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain_name: 'example.com' }) }).then(r => r.json());"
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

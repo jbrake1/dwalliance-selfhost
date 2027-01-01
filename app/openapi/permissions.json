@@ -1,0 +1,184 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance permissions",
+  "version": "1.0.0",
+  "description": "List and grant or revoke rights on the brand (editor, super admin, affiliate, tasks, email, email relay).\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/permissions/ (read-only).\n\nsession: Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.\n\nnotes: [\"EDITOR is per domain; SUPER_ADMIN can edit every domain of the brand and is the only role that can change these settings.\", \"markup.json brands remain a fallback when no domain_setting row exists, so existing sites keep working.\", \"Suggested edits are emailed to all SUPER_ADMIN addresses on the brand; if none, the legacy alert_to is used.\", \"Admin UI: GET /permissions/ (HTML). Uses the magic-link __Host-dw_s cookie (credentials include); never paste a session id into the page.\", \"Cookie-authenticated writes require same-origin (Sec-Fetch-Site or Origin), matching /session/logout. Scripts may still pass session in JSON.\", \"brand may be omitted when it matches the signed-in session brand.\"]"
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/permissions/"
+ },
+ "paths": {
+  "/permissions/": {
+   "get": {
+    "operationId": "PermissionsHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Permissions",
+    "summary": "DW Alliance permissions: list, set_editor_enabled, set_banner_style, set_watermark, grant_editor, revoke_editor, grant_super_admin, revoke_super_admin, grant_affiliate, revoke_affiliate, grant_tasks, grant_email, revoke_email, revoke_tasks, grant_email_relay, revoke_email_relay",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list",
+           "set_editor_enabled",
+           "set_banner_style",
+           "set_watermark",
+           "grant_editor",
+           "revoke_editor",
+           "grant_super_admin",
+           "revoke_super_admin",
+           "grant_affiliate",
+           "revoke_affiliate",
+           "grant_tasks",
+           "grant_email",
+           "revoke_email",
+           "revoke_tasks",
+           "grant_email_relay",
+           "revoke_email_relay"
+          ],
+          "description": "list, set_editor_enabled, set_banner_style, set_watermark, grant_editor, revoke_editor, grant_super_admin, revoke_super_admin, grant_affiliate, revoke_affiliate, grant_tasks, revoke_tasks, grant_email, revoke_email, grant_email_relay, revoke_email_relay"
+         },
+         "session": {
+          "type": "string",
+          "description": "Optional for scripts. Otherwise __Host-dw_s (customer domain) or session cookie; Admin UI never asks for it."
+         },
+         "brand": {
+          "type": "string",
+          "description": "optional when it matches the signed-in session brand; otherwise required"
+         },
+         "rights": {
+          "type": "string",
+          "description": "SUPER_ADMIN on this brand"
+         },
+         "domain": {
+          "type": "string",
+          "description": "domain_name owned by this brand (for domain actions)"
+         },
+         "email": {
+          "type": "string",
+          "description": "person email on this brand (for grant/revoke)"
+         },
+         "enabled": {
+          "type": "boolean",
+          "description": "boolean for set_editor_enabled"
+         },
+         "style": {
+          "type": "string",
+          "description": "A, B or C for set_banner_style"
+         },
+         "watermark_mode": {
+          "type": "string",
+          "description": "default, on or off for set_watermark (owner mark only)"
+         },
+         "watermark_config": {
+          "type": "object",
+          "description": "optional JSON/object for the owner mark style, or kind/text/image_file_id/position/size/opacity/color/angle fields"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/permissions/index.php). Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "list": "Domains of the brand with editor_enabled, editors per domain, super_admins, affiliate_managers, and affiliate_gate. No codes returned.",
+  "set_editor_enabled": "domain (domain_name), enabled (true/false). Per-domain editor switch; off by default.",
+  "set_banner_style": "domain, style: A (full-width bar fixed to the bottom of the screen, default), B (slimmer bar, also fixed to the bottom) or C (corner badge, also fixed). All three stay on screen while visitors scroll and cannot be dismissed. Only the No Banner upgrade removes it.",
+  "set_watermark": "domain; optional watermark_mode (default, on or off) and owner-mark style (kind text|image, text, image_file_id, position, size, opacity, color, angle). File-level off still wins for the owner mark. The DW promo mark on a free site cannot be turned off here.",
+  "grant_editor": "domain, email. Person must already exist on this brand with an email row. Grants EDITOR for that domain only.",
+  "revoke_editor": "domain, email.",
+  "grant_super_admin": "email. Brand-wide SUPER_ADMIN (LOGIN/SUPER_ADMIN). Refreshes session.rights.",
+  "revoke_super_admin": "email. Refuses if it would remove the last SUPER_ADMIN.",
+  "grant_affiliate": "email. Brand-wide AFFILIATE (READ/CREATE/UPDATE/DELETE). Super admins already manage the program.",
+  "revoke_affiliate": "email. Removes the AFFILIATE permission only.",
+  "grant_tasks": "email. Brand-wide TASK, TEAM and EMPLOYEE (CREATE/READ/UPDATE/DELETE): tasks, teams and employees (refs #100). Super admins already have them.",
+  "grant_email": "email. Brand-wide EMAIL (CREATE/READ/DELETE): mail domains, aliases and received mail at /email (refs #110). Super admins already have it.",
+  "revoke_email": "email. Removes EMAIL rights from that person on this brand.",
+  "revoke_tasks": "email. Removes TASK, TEAM and EMPLOYEE only.",
+  "grant_email_relay": "email. Brand-wide EMAIL_RELAY (CREATE/READ/UPDATE/DELETE): the brand's own SMTP relays and CRM sends at /email_relay (refs #124). Super admins already have it.",
+  "revoke_email_relay": "email. Removes EMAIL_RELAY rights from that person on this brand."
+ },
+ "x-live-help": {
+  "path": "/permissions",
+  "session": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+  "actions": {
+   "list": "Domains of the brand with editor_enabled, editors per domain, super_admins, affiliate_managers, and affiliate_gate. No codes returned.",
+   "set_editor_enabled": "domain (domain_name), enabled (true/false). Per-domain editor switch; off by default.",
+   "set_banner_style": "domain, style: A (full-width bar fixed to the bottom of the screen, default), B (slimmer bar, also fixed to the bottom) or C (corner badge, also fixed). All three stay on screen while visitors scroll and cannot be dismissed. Only the No Banner upgrade removes it.",
+   "set_watermark": "domain; optional watermark_mode (default, on or off) and owner-mark style (kind text|image, text, image_file_id, position, size, opacity, color, angle). File-level off still wins for the owner mark. The DW promo mark on a free site cannot be turned off here.",
+   "grant_editor": "domain, email. Person must already exist on this brand with an email row. Grants EDITOR for that domain only.",
+   "revoke_editor": "domain, email.",
+   "grant_super_admin": "email. Brand-wide SUPER_ADMIN (LOGIN/SUPER_ADMIN). Refreshes session.rights.",
+   "revoke_super_admin": "email. Refuses if it would remove the last SUPER_ADMIN.",
+   "grant_affiliate": "email. Brand-wide AFFILIATE (READ/CREATE/UPDATE/DELETE). Super admins already manage the program.",
+   "revoke_affiliate": "email. Removes the AFFILIATE permission only.",
+   "grant_tasks": "email. Brand-wide TASK, TEAM and EMPLOYEE (CREATE/READ/UPDATE/DELETE): tasks, teams and employees (refs #100). Super admins already have them.",
+   "grant_email": "email. Brand-wide EMAIL (CREATE/READ/DELETE): mail domains, aliases and received mail at /email (refs #110). Super admins already have it.",
+   "revoke_email": "email. Removes EMAIL rights from that person on this brand.",
+   "revoke_tasks": "email. Removes TASK, TEAM and EMPLOYEE only.",
+   "grant_email_relay": "email. Brand-wide EMAIL_RELAY (CREATE/READ/UPDATE/DELETE): the brand's own SMTP relays and CRM sends at /email_relay (refs #124). Super admins already have it.",
+   "revoke_email_relay": "email. Removes EMAIL_RELAY rights from that person on this brand."
+  },
+  "notes": [
+   "EDITOR is per domain; SUPER_ADMIN can edit every domain of the brand and is the only role that can change these settings.",
+   "markup.json brands remain a fallback when no domain_setting row exists, so existing sites keep working.",
+   "Suggested edits are emailed to all SUPER_ADMIN addresses on the brand; if none, the legacy alert_to is used.",
+   "Admin UI: GET /permissions/ (HTML). Uses the magic-link __Host-dw_s cookie (credentials include); never paste a session id into the page.",
+   "Cookie-authenticated writes require same-origin (Sec-Fetch-Site or Origin), matching /session/logout. Scripts may still pass session in JSON.",
+   "brand may be omitted when it matches the signed-in session brand."
+  ],
+  "examples": {
+   "list_cookie": "await fetch('/permissions/',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})}).then(r=>r.json())",
+   "list_script": "await fetch('/permissions/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',session:'SESSION_ID',brand:'BRANDCODE'})}).then(r=>r.json())",
+   "set_editor_enabled": "await fetch('/permissions/',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'set_editor_enabled',domain:'example.com',enabled:true})}).then(r=>r.json())",
+   "grant_editor": "await fetch('/permissions/',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'grant_editor',domain:'example.com',email:'editor@example.com'})}).then(r=>r.json())"
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

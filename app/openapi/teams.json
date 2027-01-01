@@ -1,0 +1,235 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance teams",
+  "version": "1.0.0",
+  "description": "Teams of employees.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/teams/ (read-only).\n\nsession: Send the session id as JSON field session or as cookie session.\n\nscope: Rows belong to the session brand. Brand and session id are never returned."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/teams/"
+ },
+ "paths": {
+  "/teams/": {
+   "get": {
+    "operationId": "TeamsHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Teams",
+    "summary": "DW Alliance teams: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the team id"
+         },
+         "name": {
+          "type": "string",
+          "description": "create: required, up to 100 characters, unique on the brand. update: optional. search: optional text the name contains"
+         },
+         "description": {
+          "type": "string",
+          "description": "create/update: optional, up to 255 characters (\"\" clears it on update)"
+         },
+         "is_default": {
+          "type": "boolean",
+          "description": "create/update: optional true/false. One default team per brand; its members are pre-selected when tasks come from a photo"
+         },
+         "order": {
+          "type": "string",
+          "description": "search: ascend or descend by name (default ascend)"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the module's live help 'fields'. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  },
+  "/teams/members/": {
+   "post": {
+    "operationId": "TeamsMembers",
+    "summary": "/teams/members/: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the membership id"
+         },
+         "team_id": {
+          "type": "string",
+          "description": "create: required. search: optional filter"
+         },
+         "person_id": {
+          "type": "string",
+          "description": "create: required, must be an employee (/employees). search: optional filter"
+         },
+         "role_description": {
+          "type": "string",
+          "description": "create/update: optional role in the team, up to 200 characters"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the live help 'fields' for /teams/members/. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create": "TEAM CREATE. name required; description, is_default optional. Returns id.",
+  "read": "TEAM READ. id → team with members (person_id, name, role_description).",
+  "update": "TEAM UPDATE. id and any of name, description, is_default.",
+  "delete": "TEAM DELETE. id → deletes the team and its memberships (history kept). Past task assignments stay.",
+  "search": "TEAM READ. Optional name (contains), is_default. Returns teams with member_count."
+ },
+ "x-live-help": {
+  "path": "/teams",
+  "session": "Send the session id as JSON field session or as cookie session.",
+  "actions": {
+   "create": "TEAM CREATE. name required; description, is_default optional. Returns id.",
+   "read": "TEAM READ. id → team with members (person_id, name, role_description).",
+   "update": "TEAM UPDATE. id and any of name, description, is_default.",
+   "delete": "TEAM DELETE. id → deletes the team and its memberships (history kept). Past task assignments stay.",
+   "search": "TEAM READ. Optional name (contains), is_default. Returns teams with member_count."
+  },
+  "fields": {
+   "action": "required: create, read, update, delete, or search",
+   "session": "required for every action",
+   "id": "read, update, delete: the team id",
+   "name": "create: required, up to 100 characters, unique on the brand. update: optional. search: optional text the name contains",
+   "description": "create/update: optional, up to 255 characters (\"\" clears it on update)",
+   "is_default": "create/update: optional true/false. One default team per brand; its members are pre-selected when tasks come from a photo",
+   "order": "search: ascend or descend by name (default ascend)",
+   "limit": "search: 1 to 100, default 100"
+  },
+  "scope": "Rows belong to the session brand. Brand and session id are never returned."
+ },
+ "x-live-help-subpaths": {
+  "/teams/members/": {
+   "path": "/teams/members",
+   "session": "Send the session id as JSON field session or as cookie session.",
+   "actions": {
+    "create": "TEAM CREATE. team_id, person_id (an employee), optional role_description. Once per person per team (409 already_member).",
+    "read": "TEAM READ. id → membership with name.",
+    "update": "TEAM UPDATE. id, role_description.",
+    "delete": "TEAM DELETE. id → removes the person from the team (history kept; past task assignments stay).",
+    "search": "TEAM READ. Optional team_id, person_id. Returns memberships with name and team_name."
+   },
+   "fields": {
+    "action": "required: create, read, update, delete, or search",
+    "session": "required for every action",
+    "id": "read, update, delete: the membership id",
+    "team_id": "create: required. search: optional filter",
+    "person_id": "create: required, must be an employee (/employees). search: optional filter",
+    "role_description": "create/update: optional role in the team, up to 200 characters",
+    "limit": "search: 1 to 100, default 100"
+   },
+   "scope": "Rows belong to the session brand. Brand and session id are never returned."
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled. TODO: add response schemas."
+ ]
+}

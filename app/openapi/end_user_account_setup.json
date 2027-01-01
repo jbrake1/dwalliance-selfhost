@@ -1,0 +1,148 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance end-user account setup",
+  "version": "1.0.0",
+  "description": "Customer account setup on a store domain.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/end_user_account_setup/ (read-only)."
+ },
+ "servers": [
+  {
+   "url": "https://{store_domain}",
+   "variables": {
+    "store_domain": {
+     "default": "example.com",
+     "description": "The store's own domain"
+    }
+   }
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/end_user_account_setup/"
+ },
+ "paths": {
+  "/end_user_account_setup/": {
+   "get": {
+    "operationId": "EndUserAccountSetupHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "EndUserAccountSetup",
+    "summary": "Store customer signup: request_code, verify, profile, status, delete_account",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "request_code",
+           "verify",
+           "profile",
+           "status",
+           "delete_account"
+          ]
+         },
+         "email": {
+          "type": "string",
+          "format": "email"
+         },
+         "id": {
+          "type": "string"
+         },
+         "confirmation_id": {
+          "type": "string"
+         },
+         "remote_system": {
+          "type": "string",
+          "enum": [
+           "YES",
+           "NO"
+          ]
+         },
+         "first_name": {
+          "type": "string"
+         },
+         "middle_name": {
+          "type": "string"
+         },
+         "last_name": {
+          "type": "string"
+         },
+         "company_name": {
+          "type": "string"
+         },
+         "telephone": {
+          "type": "object"
+         },
+         "shipping": {
+          "type": "object"
+         },
+         "billing": {
+          "type": "object"
+         },
+         "confirm_email": {
+          "type": "string",
+          "format": "email"
+         }
+        },
+        "required": [
+         "action"
+        ],
+        "additionalProperties": true,
+        "description": "From live help steps. Called on the store's own domain."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-live-help": {
+  "ok": true,
+  "path": "/end_user_account_setup/",
+  "what": "Customer signup for a store. Call it on the store's own domain (a domain claimed with /domain/); the store is found from the web address. No brand code is needed or shown.",
+  "steps": {
+   "1": "POST {\"action\":\"request_code\",\"email\":\"you@example.com\"}. Returns id. A 6-character code is emailed (never in the response) and expires in 30 minutes.",
+   "2": "POST {\"action\":\"verify\",\"id\":\"ID\",\"confirmation_id\":\"CODE\"}, optional \"remote_system\":\"YES\" or \"NO\" (NO when omitted; YES marks an AI agent or outside system, anything else is a 400). Creates the customer and signs them in on this domain for 30 days (HttpOnly cookie; the session id is never in the response). 5 wrong codes cancel the id.",
+   "3": "POST {\"action\":\"profile\", ...} while signed in. Optional first_name, middle_name, last_name, remote_system (YES or NO, changes only your own person), company_name, telephone {phone_number, line_type}, shipping {line_1, line_2, line_3, city, state, zipcode, country}, billing {same fields}.",
+   "status": "POST {\"action\":\"status\"} while signed in: what the profile has so far (the person includes remote_system).",
+   "delete_account": "POST {\"action\":\"delete_account\",\"confirm_email\":\"you@example.com\"} while signed in (your own session only). Deletes your sign-in email, phone numbers, saved addresses and open carts (history rows kept), ends every session you have on this store, and signs you out. Orders and invoices are kept for the store's records. Refused (409) while you have an order waiting for payment: ask the store to cancel it first."
+  },
+  "already_a_customer": "Sign in with /customer_session/ on the same domain instead.",
+  "rules": [
+   "US networks only; Tor, VPN and datacenter addresses are refused.",
+   "Rate limits: 1 code per email per minute, 3 per hour, 5 signups per network per hour.",
+   "Incomplete signups are deleted after 90 days."
+  ]
+ },
+ "x-todo": [
+  "Called on the store's own domain, not app.dwalliance.com (from live help).",
+  "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+ ]
+}

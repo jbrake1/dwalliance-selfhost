@@ -1,0 +1,161 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance DNS",
+  "version": "1.0.0",
+  "description": "Add, change, read and delete DNS records for domains on DW Alliance nameservers.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/dns/ (read-only).\n\nsession: Required. Send session and brand. Brand must match the session. Module DNS and the right for the action."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/dns/"
+ },
+ "paths": {
+  "/dns/": {
+   "get": {
+    "operationId": "DnsHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Dns",
+    "summary": "DW Alliance DNS: create, update, delete, read",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete",
+           "read"
+          ],
+          "description": "create, update, delete, or read"
+         },
+         "session": {
+          "type": "string",
+          "description": "JSON field session or cookie session"
+         },
+         "brand": {
+          "type": "string",
+          "description": "required, must match the session brand"
+         },
+         "rights": {
+          "type": "string",
+          "description": "module DNS and the right for the action: CREATE, READ, UPDATE, or DELETE"
+         },
+         "company_id": {
+          "type": "string",
+          "description": "required. The session person must have a relation to this company"
+         },
+         "domain": {
+          "type": "string",
+          "description": "create: required zone name, already claimed by this company through /domain. read: optional filter"
+         },
+         "rr_id": {
+          "type": "string",
+          "description": "update and delete. read: optional"
+         },
+         "rr_fqdn": {
+          "type": "string",
+          "description": "hostname in the zone, up to 100 characters. A leading *. is allowed"
+         },
+         "rr_ip": {
+          "type": "string",
+          "description": "IPv4. Required for + and =. Optional for @ and ."
+         },
+         "rr_mx_dist": {
+          "type": "string",
+          "description": "required for @, 0 to 255"
+         },
+         "rr_ttl": {
+          "type": "string",
+          "description": "optional, 0 to 16777215. Default 600"
+         },
+         "soa": {
+          "type": "string",
+          "description": "Z only: rr_email, rr_timestamp, rr_serial, rr_refresh, rr_retry, rr_expire, rr_minimum"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/dns/index.php). Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create": "company_id, domain, rr_type, rr_fqdn, and the fields that type uses. The zone must already belong to this company. Claim it with /domain action create.",
+  "update": "company_id, rr_id, and any fields to replace. The zone must already belong to this company.",
+  "delete": "company_id and rr_id.",
+  "read": "company_id. Optional rr_id or domain. Returns records for zones this company owns."
+ },
+ "x-live-help": {
+  "path": "/dns",
+  "session": "Required. Send session and brand. Brand must match the session. Module DNS and the right for the action.",
+  "store": "Rows are written to crm.dns on app-host. dns_history is written on app-host. Claim the zone first with /domain. /dns no longer claims names.",
+  "protected": "Refused for every brand: app.dwalliance.com, ns1.dwalliance.com, ns2.dwalliance.com, ns3.dwalliance.com, mail.dwalliance.com, store.dwalliance.com and every name under them, plus MX, NS, and SOA records on dwalliance.com.",
+  "actions": {
+   "create": "company_id, domain, rr_type, rr_fqdn, and the fields that type uses. The zone must already belong to this company. Claim it with /domain action create.",
+   "update": "company_id, rr_id, and any fields to replace. The zone must already belong to this company.",
+   "delete": "company_id and rr_id.",
+   "read": "company_id. Optional rr_id or domain. Returns records for zones this company owns."
+  },
+  "rr_type": {
+   "+": "A. rr_fqdn and rr_ip",
+   "=": "A and PTR. rr_fqdn and rr_ip",
+   "C": "CNAME. rr_fqdn and rr_target",
+   "@": "MX. rr_fqdn, rr_target, rr_mx_dist. rr_ip is optional",
+   ".": "NS. rr_fqdn and rr_target. rr_ip is optional",
+   "&": "NS delegation. rr_fqdn and rr_target",
+   "^": "PTR. rr_fqdn and rr_target",
+   "Z": "SOA. rr_fqdn plus the SOA columns when sent",
+   "'": "TXT. rr_fqdn and rr_target"
+  },
+  "examples": {
+   "create": "const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain: 'example.com', rr_type: '+', rr_fqdn: 'www.example.com', rr_ip: '192.0.2.10' }) }).then(r => r.json());",
+   "read": "const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain: 'example.com' }) }).then(r => r.json());",
+   "update": "const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', rr_id: 1, rr_ip: '192.0.2.11' }) }).then(r => r.json());",
+   "delete": "const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', rr_id: 1 }) }).then(r => r.json());"
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

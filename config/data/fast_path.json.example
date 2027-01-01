@@ -1,0 +1,21 @@
+{
+  "_note": "Optional paid developer fast path (lib/DwFastPath.php). Disabled by default. Copy to /var/lib/app/data/fast_path.json and set your own PayPal plan IDs and origin to enable.",
+  "enabled": false,
+  "app_origin": "https://app.example.com",
+  "mcp_url": "https://mcp.example.com/mcp",
+  "cookie_days": 7,
+  "starts_per_ip_hour": 10,
+  "network_check": true,
+  "mail": "smtp",
+  "alert_to": "",
+  "plans": {
+    "pro": {
+      "monthly": "",
+      "annual": ""
+    },
+    "done_for_you": {
+      "monthly": "",
+      "annual": ""
+    }
+  }
+}

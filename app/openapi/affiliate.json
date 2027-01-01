@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DW Alliance affiliate program",
-    "version": "1.1.0",
-    "x-report-schema-version": "affiliate-report/1",
-    "description": "Run a website's affiliate program for the signed-in person. The website (brand) is the host you call; a connection made on another website is refused. Affiliates (affiliate:join) join, manage channels and see their own referrals and commissions; referral codes and links are only ever sent to the affiliate's email. Staff (affiliate:manage) see the program, change commission rates for NEW referrals (0-100%) and file transfer requests; approving a transfer needs affiliate:transfer. Prices, the client discount and add-on plans cannot be changed through this API."
+    "version": "1.3.0",
+    "x-report-schema-version": "affiliate-report/2",
+    "description": "Run a website's affiliate program for the signed-in person. The website (brand) is the host you call; a connection made on another website is refused. Affiliates (affiliate:join) join, manage channels and see their own referrals and commissions; referral codes and links are only ever sent to the affiliate's email. Staff (affiliate:manage) see the program, change commission rates for NEW referrals (0-100%) and file transfer requests; approving a transfer needs affiliate:transfer. Prices, the client discount and add-on plans cannot be changed through this API. Program terms: /affiliate/terms/. Payouts (refs #95): affiliates set a PayPal email and country (US only) and see their balance; staff record trust checks (affiliate:transfer), and plan or run the monthly PayPal payout ($5.00 minimum, holds by trust level, refund clawbacks netted). Reporting (refs #98): add ?sub=<your tag> (letters, digits, - _ . :, up to 64) to an affiliate link to tag a post or video; reports then break clicks, signups, paid clients, conversion rate and EPC (earnings per click) down by sub_id, utm_source, utm_campaign, referrer_host and source_type, with a daily series (period day), a ledger of every balance movement and the PayPal payout history. Every date and time is UTC and every amount is a USD decimal string."
   },
   "servers": [
     {
@@ -116,7 +116,7 @@
       "post": {
         "operationId": "joinAffiliateProgram",
         "summary": "Join the affiliate program",
-        "description": "Join (or update name/company). Show the terms from getMyAffiliate first; join only when the person agrees. A first join emails their code and link (mailed=true); never returned here. 402 = the site's add-on is full: tell the person.",
+        "description": "Join (or update name/company). Needs country US and the PayPal payout email. Show the terms from getMyAffiliate first; join only when the person agrees. A first join emails their code and link (mailed=true); never returned here. 402 = the site's add-on is full: tell the person.",
         "security": [
           {
             "dwOAuth": [
@@ -142,11 +142,26 @@
                   "company_name": {
                     "type": "string",
                     "maxLength": 100
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "Two-letter country. The program is US only for now: only \"US\" is accepted.",
+                    "enum": [
+                      "US"
+                    ]
+                  },
+                  "payout_email": {
+                    "type": "string",
+                    "description": "PayPal email that receives payouts. Required to join (an existing affiliate who already has one on file may omit it). Never echoed back in full.",
+                    "format": "email",
+                    "maxLength": 255
                   }
                 },
                 "required": [
                   "first_name",
-                  "last_name"
+                  "last_name",
+                  "country",
+                  "payout_email"
                 ]
               }
             }
@@ -812,7 +827,7 @@
       "post": {
         "operationId": "joinByEmail",
         "summary": "Join by email (browser flow)",
-        "description": "For a browser or an in-page assistant without a connection: request_verify emails a code and link to the address (never returned); verify with that code sets a join cookie; then save_profile and the channel actions work with that cookie. Connected apps do not need this: use joinAffiliateProgram.",
+        "description": "For a browser or an in-page assistant without a connection: request_verify emails a code and link to the address (never returned); verify with that code sets a join cookie; then save_profile and the channel actions work with that cookie. Connected apps do not need this: use joinAffiliateProgram. save_profile needs country \"US\" (US only); update_payout_details sets the PayPal payout email and country; payout_balance shows the held, payable and carried-forward amounts. Terms: /affiliate/terms/.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -833,7 +848,9 @@
                       "me",
                       "referrals",
                       "commission_summary",
-                      "send_my_link"
+                      "send_my_link",
+                      "update_payout_details",
+                      "payout_balance"
                     ]
                   },
                   "email": {
@@ -861,6 +878,19 @@
                   },
                   "affiliate_channel_id": {
                     "type": "string"
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "save_profile, update_payout_details: Two-letter country. The program is US only for now: only \"US\" is accepted.",
+                    "enum": [
+                      "US"
+                    ]
+                  },
+                  "payout_email": {
+                    "type": "string",
+                    "description": "save_profile: PayPal email that receives payouts. Required to join (refused without it). update_payout_details: the new address.",
+                    "format": "email",
+                    "maxLength": 255
                   }
                 },
                 "required": [
@@ -1762,7 +1792,7 @@
       "post": {
         "operationId": "getMyAffiliateReport",
         "summary": "My affiliate report (JSON)",
-        "description": "Read-only report of the person's own affiliate data: referrals, conversions, commissions, ownership. Amounts are decimal strings in USD, times ISO-8601 UTC. No codes. Page with next_cursor; sync with updated_after.",
+        "description": "Read-only affiliate report: clicks, signups vs paid clients, conversion rate, EPC, referrals, commissions, ledger and payout history, by sub_id, utm, source or day. USD decimal strings, UTC times, no codes. Page with next_cursor; sync with updated_after.",
         "security": [
           {
             "dwOAuth": [
@@ -1784,14 +1814,16 @@
                       "referrals",
                       "conversions",
                       "commissions",
+                      "ledger",
+                      "payouts",
                       "ownership"
                     ],
-                    "description": "summary (default): totals + groups. referrals, conversions (with masked client and subscription), commissions (ledger), ownership (your transfer history)."
+                    "description": "summary (default): totals + groups (clicks, signups, paid clients, rates, EPC). referrals (one row per visitor with clicks, tag, funnel stage), conversions (signups with masked client and subscription), commissions, ledger (every balance movement with its state and payout), payouts (PayPal payout history), ownership (your transfer history)."
                   },
                   "from": {
                     "type": "string",
                     "format": "date",
-                    "description": "UTC date YYYY-MM-DD (inclusive)."
+                    "description": "UTC date YYYY-MM-DD (inclusive). All dates and times in this API are UTC."
                   },
                   "to": {
                     "type": "string",
@@ -1805,7 +1837,7 @@
                       "week",
                       "month"
                     ],
-                    "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+                    "description": "For group_by period (default month; weeks start Monday). day needs from and to within 366 days and returns every day in the range, zero-filled."
                   },
                   "limit": {
                     "type": "integer",
@@ -1846,9 +1878,47 @@
                       "period",
                       "code",
                       "channel",
+                      "source_type",
+                      "utm_source",
+                      "utm_campaign",
+                      "referrer_host",
+                      "sub_id",
                       "none"
                     ],
-                    "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+                    "description": "summary: period (default), code (per referral code, by id), channel (type), source_type, utm_source, utm_campaign, referrer_host, sub_id (the affiliate's own tag), none."
+                  },
+                  "source_type": {
+                    "type": "string",
+                    "enum": [
+                      "url_param",
+                      "link",
+                      "coupon",
+                      "manual"
+                    ],
+                    "description": "summary and referrals: only visits that arrived this way."
+                  },
+                  "utm_source": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_source."
+                  },
+                  "utm_campaign": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_campaign."
+                  },
+                  "sub_id": {
+                    "type": "string",
+                    "description": "summary and referrals: only this affiliate tag (the ?sub= value on the link)."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "held",
+                      "payable",
+                      "in_payout",
+                      "paid",
+                      "void"
+                    ],
+                    "description": "ledger view only."
                   }
                 }
               }
@@ -1868,14 +1938,15 @@
                     },
                     "schema_version": {
                       "type": "string",
-                      "const": "affiliate-report/1"
+                      "const": "affiliate-report/2"
                     },
                     "generated_at": {
                       "type": "string",
                       "format": "date-time"
                     },
                     "currency": {
-                      "type": "string"
+                      "type": "string",
+                      "const": "USD"
                     },
                     "view": {
                       "type": "string"
@@ -1887,36 +1958,36 @@
                       "type": "object"
                     },
                     "totals": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/ReportTotals"
                     },
                     "groups": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/ReportGroup"
                       }
                     },
                     "referrals": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/ReferralRow"
                       }
                     },
                     "conversions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/ConversionRow"
                       }
                     },
                     "commissions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/CommissionRow"
                       }
                     },
                     "transfers": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TransferRow"
                       }
                     },
                     "requests": {
@@ -1938,13 +2009,154 @@
                       "type": "integer"
                     },
                     "totals_by_status": {
-                      "type": "object"
+                      "type": "object",
+                      "description": "commissions view: count and amount per commission status; payouts view: per PayPal item status.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "type": "integer"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "pattern": "^-?\\d+\\.\\d{2}$",
+                            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                          }
+                        },
+                        "required": [
+                          "count",
+                          "amount"
+                        ]
+                      }
                     },
                     "next_cursor": {
                       "type": [
                         "string",
                         "null"
                       ]
+                    },
+                    "time_zone": {
+                      "type": "string",
+                      "const": "UTC",
+                      "description": "Every timestamp and date in the report is UTC."
+                    },
+                    "group_by": {
+                      "type": "string"
+                    },
+                    "group_count": {
+                      "type": "integer"
+                    },
+                    "ledger": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LedgerRow"
+                      }
+                    },
+                    "payouts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PayoutRow"
+                      }
+                    },
+                    "totals_by_state": {
+                      "type": "object",
+                      "description": "ledger view: count and amount per state (all rows in the range, before the state filter).",
+                      "properties": {
+                        "held": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "payable": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "in_payout": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "paid": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "void": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        }
+                      }
+                    },
+                    "order": {
+                      "type": "string"
+                    },
+                    "sync_note": {
+                      "type": "string"
+                    },
+                    "state_note": {
+                      "type": "string"
                     }
                   }
                 }
@@ -2020,14 +2232,16 @@
                       "referrals",
                       "conversions",
                       "commissions",
+                      "ledger",
+                      "payouts",
                       "ownership"
                     ],
-                    "description": "summary (default): totals + groups. referrals, conversions (with masked client and subscription), commissions (ledger), ownership (your transfer history)."
+                    "description": "summary (default): totals + groups (clicks, signups, paid clients, rates, EPC). referrals (one row per visitor with clicks, tag, funnel stage), conversions (signups with masked client and subscription), commissions, ledger (every balance movement with its state and payout), payouts (PayPal payout history), ownership (your transfer history)."
                   },
                   "from": {
                     "type": "string",
                     "format": "date",
-                    "description": "UTC date YYYY-MM-DD (inclusive)."
+                    "description": "UTC date YYYY-MM-DD (inclusive). All dates and times in this API are UTC."
                   },
                   "to": {
                     "type": "string",
@@ -2041,7 +2255,7 @@
                       "week",
                       "month"
                     ],
-                    "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+                    "description": "For group_by period (default month; weeks start Monday). day needs from and to within 366 days and returns every day in the range, zero-filled."
                   },
                   "updated_after": {
                     "type": "string",
@@ -2072,9 +2286,47 @@
                       "period",
                       "code",
                       "channel",
+                      "source_type",
+                      "utm_source",
+                      "utm_campaign",
+                      "referrer_host",
+                      "sub_id",
                       "none"
                     ],
-                    "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+                    "description": "summary: period (default), code (per referral code, by id), channel (type), source_type, utm_source, utm_campaign, referrer_host, sub_id (the affiliate's own tag), none."
+                  },
+                  "source_type": {
+                    "type": "string",
+                    "enum": [
+                      "url_param",
+                      "link",
+                      "coupon",
+                      "manual"
+                    ],
+                    "description": "summary and referrals: only visits that arrived this way."
+                  },
+                  "utm_source": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_source."
+                  },
+                  "utm_campaign": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_campaign."
+                  },
+                  "sub_id": {
+                    "type": "string",
+                    "description": "summary and referrals: only this affiliate tag (the ?sub= value on the link)."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "held",
+                      "payable",
+                      "in_payout",
+                      "paid",
+                      "void"
+                    ],
+                    "description": "ledger view only."
                   }
                 }
               }
@@ -2171,7 +2423,7 @@
       "post": {
         "operationId": "getAffiliateProgramReport",
         "summary": "Affiliate program report (staff, JSON)",
-        "description": "Read-only report for this website's program: totals by period, code, channel or affiliate; one affiliate; referral, conversion, commission and transfer lists. Decimal-string USD, ISO-8601 UTC, no codes.",
+        "description": "Read-only affiliate report: clicks, signups vs paid clients, conversion rate, EPC, referrals, commissions, ledger and payout history, by sub_id, utm, source or day. USD decimal strings, UTC times, no codes. Page with next_cursor; sync with updated_after.",
         "security": [
           {
             "dwOAuth": [
@@ -2194,9 +2446,11 @@
                       "referrals",
                       "conversions",
                       "commissions",
+                      "ledger",
+                      "payouts",
                       "transfers"
                     ],
-                    "description": "summary (default, whole program), affiliate (one affiliate, needs affiliate), referrals, conversions, commissions (ledger), transfers (ownership history)."
+                    "description": "summary (default): totals + groups (clicks, signups, paid clients, rates, EPC). referrals (one row per visitor with clicks, tag, funnel stage), conversions (signups with masked client and subscription), commissions, ledger (every balance movement with its state and payout), payouts (PayPal payout history), transfers (ownership transfers and requests); view affiliate with `affiliate` = one affiliate's summary."
                   },
                   "affiliate": {
                     "type": "string",
@@ -2205,7 +2459,7 @@
                   "from": {
                     "type": "string",
                     "format": "date",
-                    "description": "UTC date YYYY-MM-DD (inclusive)."
+                    "description": "UTC date YYYY-MM-DD (inclusive). All dates and times in this API are UTC."
                   },
                   "to": {
                     "type": "string",
@@ -2219,9 +2473,14 @@
                       "code",
                       "channel",
                       "affiliate",
+                      "source_type",
+                      "utm_source",
+                      "utm_campaign",
+                      "referrer_host",
+                      "sub_id",
                       "none"
                     ],
-                    "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+                    "description": "summary: period (default), code (per referral code, by id), channel (type), source_type, utm_source, utm_campaign, referrer_host, sub_id (the affiliate's own tag), affiliate (staff only), none."
                   },
                   "period": {
                     "type": "string",
@@ -2230,7 +2489,7 @@
                       "week",
                       "month"
                     ],
-                    "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+                    "description": "For group_by period (default month; weeks start Monday). day needs from and to within 366 days and returns every day in the range, zero-filled."
                   },
                   "limit": {
                     "type": "integer",
@@ -2264,6 +2523,39 @@
                   "converted": {
                     "type": "boolean",
                     "description": "referrals view only."
+                  },
+                  "source_type": {
+                    "type": "string",
+                    "enum": [
+                      "url_param",
+                      "link",
+                      "coupon",
+                      "manual"
+                    ],
+                    "description": "summary and referrals: only visits that arrived this way."
+                  },
+                  "utm_source": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_source."
+                  },
+                  "utm_campaign": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_campaign."
+                  },
+                  "sub_id": {
+                    "type": "string",
+                    "description": "summary and referrals: only this affiliate tag (the ?sub= value on the link)."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "held",
+                      "payable",
+                      "in_payout",
+                      "paid",
+                      "void"
+                    ],
+                    "description": "ledger view only."
                   }
                 }
               }
@@ -2283,14 +2575,15 @@
                     },
                     "schema_version": {
                       "type": "string",
-                      "const": "affiliate-report/1"
+                      "const": "affiliate-report/2"
                     },
                     "generated_at": {
                       "type": "string",
                       "format": "date-time"
                     },
                     "currency": {
-                      "type": "string"
+                      "type": "string",
+                      "const": "USD"
                     },
                     "view": {
                       "type": "string"
@@ -2302,36 +2595,36 @@
                       "type": "object"
                     },
                     "totals": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/ReportTotals"
                     },
                     "groups": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/ReportGroup"
                       }
                     },
                     "referrals": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/ReferralRow"
                       }
                     },
                     "conversions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/ConversionRow"
                       }
                     },
                     "commissions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/CommissionRow"
                       }
                     },
                     "transfers": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TransferRow"
                       }
                     },
                     "requests": {
@@ -2353,13 +2646,154 @@
                       "type": "integer"
                     },
                     "totals_by_status": {
-                      "type": "object"
+                      "type": "object",
+                      "description": "commissions view: count and amount per commission status; payouts view: per PayPal item status.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "type": "integer"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "pattern": "^-?\\d+\\.\\d{2}$",
+                            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                          }
+                        },
+                        "required": [
+                          "count",
+                          "amount"
+                        ]
+                      }
                     },
                     "next_cursor": {
                       "type": [
                         "string",
                         "null"
                       ]
+                    },
+                    "time_zone": {
+                      "type": "string",
+                      "const": "UTC",
+                      "description": "Every timestamp and date in the report is UTC."
+                    },
+                    "group_by": {
+                      "type": "string"
+                    },
+                    "group_count": {
+                      "type": "integer"
+                    },
+                    "ledger": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LedgerRow"
+                      }
+                    },
+                    "payouts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PayoutRow"
+                      }
+                    },
+                    "totals_by_state": {
+                      "type": "object",
+                      "description": "ledger view: count and amount per state (all rows in the range, before the state filter).",
+                      "properties": {
+                        "held": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "payable": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "in_payout": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "paid": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        },
+                        "void": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?\\d+\\.\\d{2}$",
+                              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "amount"
+                          ]
+                        }
+                      }
+                    },
+                    "order": {
+                      "type": "string"
+                    },
+                    "sync_note": {
+                      "type": "string"
+                    },
+                    "state_note": {
+                      "type": "string"
                     }
                   }
                 }
@@ -2436,9 +2870,11 @@
                       "referrals",
                       "conversions",
                       "commissions",
+                      "ledger",
+                      "payouts",
                       "transfers"
                     ],
-                    "description": "summary (default, whole program), affiliate (one affiliate, needs affiliate), referrals, conversions, commissions (ledger), transfers (ownership history)."
+                    "description": "summary (default): totals + groups (clicks, signups, paid clients, rates, EPC). referrals (one row per visitor with clicks, tag, funnel stage), conversions (signups with masked client and subscription), commissions, ledger (every balance movement with its state and payout), payouts (PayPal payout history), transfers (ownership transfers and requests); view affiliate with `affiliate` = one affiliate's summary."
                   },
                   "affiliate": {
                     "type": "string",
@@ -2447,7 +2883,7 @@
                   "from": {
                     "type": "string",
                     "format": "date",
-                    "description": "UTC date YYYY-MM-DD (inclusive)."
+                    "description": "UTC date YYYY-MM-DD (inclusive). All dates and times in this API are UTC."
                   },
                   "to": {
                     "type": "string",
@@ -2461,9 +2897,14 @@
                       "code",
                       "channel",
                       "affiliate",
+                      "source_type",
+                      "utm_source",
+                      "utm_campaign",
+                      "referrer_host",
+                      "sub_id",
                       "none"
                     ],
-                    "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+                    "description": "summary: period (default), code (per referral code, by id), channel (type), source_type, utm_source, utm_campaign, referrer_host, sub_id (the affiliate's own tag), affiliate (staff only), none."
                   },
                   "period": {
                     "type": "string",
@@ -2472,7 +2913,7 @@
                       "week",
                       "month"
                     ],
-                    "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+                    "description": "For group_by period (default month; weeks start Monday). day needs from and to within 366 days and returns every day in the range, zero-filled."
                   },
                   "updated_after": {
                     "type": "string",
@@ -2496,6 +2937,39 @@
                   "converted": {
                     "type": "boolean",
                     "description": "referrals view only."
+                  },
+                  "source_type": {
+                    "type": "string",
+                    "enum": [
+                      "url_param",
+                      "link",
+                      "coupon",
+                      "manual"
+                    ],
+                    "description": "summary and referrals: only visits that arrived this way."
+                  },
+                  "utm_source": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_source."
+                  },
+                  "utm_campaign": {
+                    "type": "string",
+                    "description": "summary and referrals: only visits with this utm_campaign."
+                  },
+                  "sub_id": {
+                    "type": "string",
+                    "description": "summary and referrals: only this affiliate tag (the ?sub= value on the link)."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "held",
+                      "payable",
+                      "in_payout",
+                      "paid",
+                      "void"
+                    ],
+                    "description": "ledger view only."
                   }
                 }
               }
@@ -2587,6 +3061,1082 @@
           }
         }
       }
+    },
+    "/affiliate/me/payout_details": {
+      "post": {
+        "operationId": "updateMyPayoutDetails",
+        "summary": "Set my PayPal payout email and country",
+        "description": "Saves the signed-in affiliate's PayPal payout email and country on this website. Country must be US (the program is US only). Payouts go only to this PayPal email; it must be set before the monthly payout or the balance carries forward.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:join"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "payout_email": {
+                    "type": "string",
+                    "description": "PayPal email for payouts",
+                    "format": "email",
+                    "maxLength": 255
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "Two-letter country. The program is US only for now: only \"US\" is accepted.",
+                    "enum": [
+                      "US"
+                    ]
+                  }
+                },
+                "required": [
+                  "payout_email",
+                  "country"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "payout_email": {
+                      "type": "string",
+                      "description": "masked"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/me/balance": {
+      "post": {
+        "operationId": "getMyPayoutBalance",
+        "summary": "My payout balance",
+        "description": "Commission held (30 days for trusted affiliates; 50% at 30 days and 50% at 60 days for everyone else), payable now (net of any refund clawbacks), and already paid. Payouts run monthly by PayPal with a $5.00 minimum; smaller or negative balances carry forward.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:join"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutBalance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/trust_status": {
+      "post": {
+        "operationId": "getAffiliateTrustStatus",
+        "summary": "Trust status and checks for an affiliate (staff)",
+        "description": "Shows trust_status (untrusted or trusted), who changed it and when, and every recorded check (id_check, channel_check, phone_interview) with who, when and notes. Everyone starts untrusted.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "affiliate": {
+                    "type": "string",
+                    "description": "Affiliate id or AFF- code on this website"
+                  }
+                },
+                "required": [
+                  "affiliate"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "affiliate_id": {
+                      "type": "string"
+                    },
+                    "trust_status": {
+                      "type": "string",
+                      "enum": [
+                        "untrusted",
+                        "trusted"
+                      ]
+                    },
+                    "trust_changed_at": {
+                      "type": "string"
+                    },
+                    "trust_changed_by": {
+                      "type": "string"
+                    },
+                    "trust_note": {
+                      "type": "string"
+                    },
+                    "checks": {
+                      "type": "object",
+                      "description": "Latest result per check type (id_check, channel_check, phone_interview): result, checked_at, checked_by, checked_via, notes, check_id; null if never recorded"
+                    },
+                    "ready_to_trust": {
+                      "type": "boolean"
+                    },
+                    "missing_or_failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/trust_check": {
+      "post": {
+        "operationId": "recordAffiliateTrustCheck",
+        "summary": "Record a trust check (staff)",
+        "description": "Records one check for an affiliate: an ID check, a channel review or a phone interview, with the result and notes. checked_by is the connected staff person. A failed check on a trusted affiliate revokes trust. Only record a check the person says they actually did.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:transfer"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "affiliate": {
+                    "type": "string",
+                    "description": "Affiliate id or AFF- code on this website"
+                  },
+                  "check": {
+                    "type": "string",
+                    "description": "id_check, channel_check or phone_interview (aliases: id, channel, phone)",
+                    "enum": [
+                      "id_check",
+                      "channel_check",
+                      "phone_interview",
+                      "id",
+                      "channel",
+                      "phone"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "pass",
+                      "fail"
+                    ]
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "checked_at": {
+                    "type": "string",
+                    "description": "When the check was done (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, Hawaii time); default now; never in the future"
+                  }
+                },
+                "required": [
+                  "affiliate",
+                  "check",
+                  "result"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recorded"
+                      ]
+                    },
+                    "check_id": {
+                      "type": "string"
+                    },
+                    "trust_revoked": {
+                      "type": "boolean"
+                    },
+                    "affiliate_id": {
+                      "type": "string"
+                    },
+                    "trust_status": {
+                      "type": "string",
+                      "enum": [
+                        "untrusted",
+                        "trusted"
+                      ]
+                    },
+                    "trust_changed_at": {
+                      "type": "string"
+                    },
+                    "trust_changed_by": {
+                      "type": "string"
+                    },
+                    "trust_note": {
+                      "type": "string"
+                    },
+                    "checks": {
+                      "type": "object",
+                      "description": "Latest result per check type (id_check, channel_check, phone_interview): result, checked_at, checked_by, checked_via, notes, check_id; null if never recorded"
+                    },
+                    "ready_to_trust": {
+                      "type": "boolean"
+                    },
+                    "missing_or_failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/trust_set": {
+      "post": {
+        "operationId": "setAffiliateTrusted",
+        "summary": "Make an affiliate trusted (staff)",
+        "description": "Sets trust_status to trusted. Refused (409) unless the latest id_check, channel_check and phone_interview all passed. Trusted affiliates are paid 100% at 30 days after the client payment; commissions on payments already received keep the hold they got on payment day.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:transfer"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "affiliate": {
+                    "type": "string",
+                    "description": "Affiliate id or AFF- code on this website"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "affiliate"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trusted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "trusted",
+                        "already_trusted"
+                      ]
+                    },
+                    "affiliate_id": {
+                      "type": "string"
+                    },
+                    "trust_status": {
+                      "type": "string",
+                      "enum": [
+                        "untrusted",
+                        "trusted"
+                      ]
+                    },
+                    "trust_changed_at": {
+                      "type": "string"
+                    },
+                    "trust_changed_by": {
+                      "type": "string"
+                    },
+                    "trust_note": {
+                      "type": "string"
+                    },
+                    "checks": {
+                      "type": "object",
+                      "description": "Latest result per check type (id_check, channel_check, phone_interview): result, checked_at, checked_by, checked_via, notes, check_id; null if never recorded"
+                    },
+                    "ready_to_trust": {
+                      "type": "boolean"
+                    },
+                    "missing_or_failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not every check has passed yet (see missing_or_failed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/trust_revoke": {
+      "post": {
+        "operationId": "revokeAffiliateTrust",
+        "summary": "Revoke an affiliate's trust (staff)",
+        "description": "Sets trust_status back to untrusted (50% at 30 days, 50% at 60 days for new client payments). A reason is required and recorded with who and when.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:transfer"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "affiliate": {
+                    "type": "string",
+                    "description": "Affiliate id or AFF- code on this website"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "affiliate",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "untrusted",
+                        "already_untrusted"
+                      ]
+                    },
+                    "affiliate_id": {
+                      "type": "string"
+                    },
+                    "trust_status": {
+                      "type": "string",
+                      "enum": [
+                        "untrusted",
+                        "trusted"
+                      ]
+                    },
+                    "trust_changed_at": {
+                      "type": "string"
+                    },
+                    "trust_changed_by": {
+                      "type": "string"
+                    },
+                    "trust_note": {
+                      "type": "string"
+                    },
+                    "checks": {
+                      "type": "object",
+                      "description": "Latest result per check type (id_check, channel_check, phone_interview): result, checked_at, checked_by, checked_via, notes, check_id; null if never recorded"
+                    },
+                    "ready_to_trust": {
+                      "type": "boolean"
+                    },
+                    "missing_or_failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/payout_run": {
+      "post": {
+        "operationId": "runAffiliatePayouts",
+        "summary": "Monthly PayPal payout run (staff)",
+        "description": "Plans or sends the monthly PayPal payout for this website. dry_run defaults to true and returns the plan: each affiliate's payable amount and every skip with its reason (below_minimum_carried_forward under $5.00, no_payout_email, country_not_us, affiliate_not_active, negative_balance_carried_forward). A real run (dry_run false) is idempotent: one batch per website, month and PayPal environment; running a month again returns status already_run and never pays twice. Connected apps can only dry-run; sending needs a signed-in staff session or the monthly job. Staging uses the PayPal sandbox only.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "description": "Month YYYY-MM (Hawaii time); default the current month"
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "description": "Release cut-off (YYYY-MM-DD HH:MM:SS); default now. A future value is only allowed on the sandbox for testing."
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "dry_run",
+                        "run",
+                        "already_run"
+                      ]
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "period": {
+                      "type": "string"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "dry run: planned payments (affiliate, amount, masked email)"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "affiliate, amount and reason"
+                    },
+                    "batch": {
+                      "type": "object",
+                      "description": "real run: batch id, sender_batch_id, paypal_batch_id, status, item_count, total, items"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payouts are not enabled on this server, or the PayPal call was refused (sandbox only on staging).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/payouts": {
+      "post": {
+        "operationId": "listAffiliatePayouts",
+        "summary": "List payout batches (staff)",
+        "description": "Recent payout batches for this website with status, totals, items (payout emails masked) and skips. Raw JSON for the assistant to summarize.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60,
+                    "default": 12
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "batches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/affiliate/staff/payout_sync": {
+      "post": {
+        "operationId": "syncAffiliatePayouts",
+        "summary": "Refresh payout status from PayPal (staff)",
+        "description": "Polls PayPal for one batch (batch_id) or every open batch on this website and updates item statuses. Failed, returned, blocked, refunded, reversed, denied or canceled items release their amounts back to the balance for the next run.",
+        "security": [
+          {
+            "dwOAuth": [
+              "affiliate:manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "batch_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "batches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the connection expired or was revoked: ask the person to connect again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed: missing permission (oauth_error insufficient_scope or not_staff), or the connection belongs to a different website (wrong_site).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. `error` says what was wrong; fix it and try again, or tell the person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2604,6 +4154,992 @@
             "type": "string"
           }
         }
+      },
+      "ReportMetrics": {
+        "type": "object",
+        "description": "Funnel and money counters for a group, or for the whole range (totals). All timestamps UTC; all money USD decimal strings; all rates percent strings.",
+        "properties": {
+          "clicks": {
+            "type": "integer",
+            "description": "Real clicks on the affiliate's links in the range, counted on the UTC day of each click (a visitor who clicks twice is 2 clicks). Before 2026-12-07 only each visitor's first click was recorded, so older periods are a lower bound."
+          },
+          "unique_visitors": {
+            "type": "integer",
+            "description": "Distinct visitors whose first click on this affiliate's link fell in the range."
+          },
+          "referrals": {
+            "type": "integer",
+            "description": "Visitor-and-affiliate pairs first seen in the range (same as unique_visitors unless one visitor used several of the affiliate's codes)."
+          },
+          "signups": {
+            "type": "integer",
+            "description": "Referred visitors who created an account, by the day they did (converted_at)."
+          },
+          "conversions": {
+            "type": "integer",
+            "description": "Same as signups (kept for older clients)."
+          },
+          "paid_clients": {
+            "type": "integer",
+            "description": "Referred clients with at least one paid, not-reversed invoice, by the day of their first one. A fully refunded client is not counted."
+          },
+          "signup_rate_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "signups / clicks x 100, both in the range. Null when there are no clicks. Events are counted in the range they happen, so a short range can exceed 100."
+          },
+          "paid_rate_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "paid_clients / clicks x 100. Null when there are no clicks."
+          },
+          "commission_by_status": {
+            "type": "object",
+            "description": "Commissions created in the range, by status.",
+            "properties": {
+              "pending": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$",
+                    "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                  }
+                },
+                "required": [
+                  "count",
+                  "amount"
+                ]
+              },
+              "approved": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$",
+                    "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                  }
+                },
+                "required": [
+                  "count",
+                  "amount"
+                ]
+              },
+              "paid": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$",
+                    "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                  }
+                },
+                "required": [
+                  "count",
+                  "amount"
+                ]
+              },
+              "reversed": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$",
+                    "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                  }
+                },
+                "required": [
+                  "count",
+                  "amount"
+                ]
+              }
+            }
+          },
+          "commission_earned": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Commission created in the range, not counting reversed (refunded) commission."
+          },
+          "net_paid_by_clients": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "What the referred clients actually paid (after discount, before tax) for the non-reversed commissions in the range."
+          },
+          "epc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+\\.\\d{4}$",
+            "description": "Earnings per click: commission_earned / clicks, USD with 4 decimals. Null when there are no clicks."
+          },
+          "avg_commission_per_paid_client": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "commission_earned / paid_clients, or null with no paid clients."
+          },
+          "refund_rate_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Reversed commissions / all commissions created in the range x 100. Null when there are no commissions."
+          }
+        }
+      },
+      "ReportTotals": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReportMetrics"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "basis": {
+                "type": "string",
+                "description": "How each number is dated."
+              }
+            }
+          }
+        ]
+      },
+      "ReportGroup": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReportMetrics"
+          },
+          {
+            "type": "object",
+            "description": "Group label fields (only the ones for the chosen group_by are present).",
+            "properties": {
+              "period_start": {
+                "type": "string",
+                "description": "UTC start of the period: YYYY-MM-DD (day, Monday of the week, or first of the month)."
+              },
+              "group": {
+                "type": "string",
+                "description": "\"all\" for group_by none."
+              },
+              "channel_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "channel_handle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "channel_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code_kind": {
+                "type": "string",
+                "enum": [
+                  "affiliate",
+                  "channel"
+                ]
+              },
+              "code_id": {
+                "type": "string"
+              },
+              "affiliate_id": {
+                "type": "string"
+              },
+              "affiliate_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "affiliate_status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_type": {
+                "type": "string",
+                "enum": [
+                  "url_param",
+                  "link",
+                  "coupon",
+                  "manual"
+                ],
+                "description": "How the visit arrived: link = the /affiliate/r/ share link, url_param = ?ref= on a page."
+              },
+              "utm_source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The visit's utm_source; null when none."
+              },
+              "utm_campaign": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The visit's utm_campaign; null when none."
+              },
+              "referrer_host": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Host of the page the visitor came from (first click); null for direct/unknown."
+              },
+              "sub_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The affiliate's own tag (?sub= on the link). Clicks carry the tag on each click; signups, paid clients and commission are credited to the visitor's latest tag. Null = untagged."
+              }
+            }
+          }
+        ]
+      },
+      "ReferralRow": {
+        "type": "object",
+        "description": "One referred visitor (a visitor and the affiliate whose link they used). Rows are ordered by updated_at then id.",
+        "properties": {
+          "referral_id": {
+            "type": "string"
+          },
+          "affiliate_id": {
+            "type": "string"
+          },
+          "affiliate_name": {
+            "type": "string",
+            "description": "Staff reports only."
+          },
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_type": {
+            "type": "string",
+            "description": "Channel type, or main_link."
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "url_param",
+              "link",
+              "coupon",
+              "manual"
+            ]
+          },
+          "landing_host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "referrer_host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utm_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utm_medium": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utm_campaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utm_term": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utm_content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sub_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The affiliate's own tag from the visitor's latest click."
+          },
+          "clicks": {
+            "type": "integer",
+            "description": "Clicks by this visitor on the affiliate's link."
+          },
+          "first_click_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "last_click_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "commission_percent": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Commission rate locked for this referral."
+          },
+          "funnel_stage": {
+            "type": "string",
+            "enum": [
+              "click",
+              "signup",
+              "paid"
+            ],
+            "description": "Furthest step reached: click only, created an account, or paid an invoice (not reversed)."
+          },
+          "signed_up": {
+            "type": "boolean"
+          },
+          "signed_up_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "conversion_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "signup",
+              "order",
+              "subscription",
+              null
+            ],
+            "description": "What first converted the visitor (the cookie conversion). paid and first_paid_at tell about payment separately."
+          },
+          "paid": {
+            "type": "boolean"
+          },
+          "first_paid_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "commission_earned": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Non-reversed commission earned from this visitor."
+          },
+          "converted": {
+            "type": "boolean",
+            "description": "Same as signed_up (kept for older clients)."
+          },
+          "converted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          }
+        }
+      },
+      "ConversionRow": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReferralRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "client": {
+                "type": "string",
+                "description": "The client's initials, never the full name."
+              },
+              "subscription": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "subscription_id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "scheduled",
+                      "active",
+                      "ended"
+                    ]
+                  },
+                  "plan": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plan_variant_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "discount_percent": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d{2}$",
+                    "description": "Percent as a decimal string with 2 decimals: \"20.00\" means 20%."
+                  },
+                  "discount_months": {
+                    "type": "integer"
+                  },
+                  "commission_percent": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d{2}$",
+                    "description": "Percent as a decimal string with 2 decimals: \"20.00\" means 20%."
+                  },
+                  "started_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "ISO-8601 UTC ending in Z, or null."
+                  },
+                  "ends_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "ISO-8601 UTC ending in Z, or null."
+                  },
+                  "commission_earned": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$",
+                    "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                  },
+                  "commission_paid": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$",
+                    "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CommissionRow": {
+        "type": "object",
+        "description": "One commission: a paid invoice of a referred client's subscription.",
+        "properties": {
+          "commission_id": {
+            "type": "string"
+          },
+          "affiliate_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_type": {
+            "type": "string"
+          },
+          "subscription_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "referral_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The referral this commission came from."
+          },
+          "sub_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That referral's tag."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "paid",
+              "reversed"
+            ]
+          },
+          "gross": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "discount": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "net_paid": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "rate_percent": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Commission rate as a percent (\"20.00\" = 20%), same unit as commission_percent everywhere."
+          },
+          "commission": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "payee": {
+            "type": "string",
+            "enum": [
+              "affiliate",
+              "transferred_owner"
+            ]
+          },
+          "payee_name": {
+            "type": "string",
+            "description": "Staff reports only."
+          },
+          "reversed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          }
+        }
+      },
+      "LedgerRow": {
+        "type": "object",
+        "description": "One balance movement: a payable portion of a commission, or a clawback after a refund.",
+        "properties": {
+          "ledger_id": {
+            "type": "string"
+          },
+          "affiliate_id": {
+            "type": "string"
+          },
+          "commission_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "commission",
+              "clawback"
+            ]
+          },
+          "portion": {
+            "type": "integer",
+            "description": "1 or 2: untrusted affiliates get 50% at +30 days and 50% at +60 days; trusted get 1 portion at +30 days."
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Negative for a clawback."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "held",
+              "payable",
+              "in_payout",
+              "paid",
+              "void"
+            ],
+            "description": "held = payable_at is in the future; payable = counts in payable_now, goes out in the next monthly run; in_payout = sent to PayPal, not yet SUCCESS; paid = PayPal delivered it; void = cancelled before payout."
+          },
+          "trust_at_payment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "untrusted",
+              "trusted",
+              null
+            ]
+          },
+          "client_paid_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "payable_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "payout": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The payout this row went into, once there is one.",
+            "properties": {
+              "payout_item_id": {
+                "type": "string"
+              },
+              "payout_batch_id": {
+                "type": "string"
+              },
+              "period": {
+                "type": "string",
+                "description": "YYYY-MM"
+              },
+              "status": {
+                "type": "string",
+                "description": "PayPal item status."
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          }
+        }
+      },
+      "PayoutRow": {
+        "type": "object",
+        "description": "One monthly PayPal payout to the affiliate.",
+        "properties": {
+          "payout_item_id": {
+            "type": "string"
+          },
+          "payout_batch_id": {
+            "type": "string"
+          },
+          "affiliate_id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "description": "YYYY-MM of the monthly run."
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "live"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "status": {
+            "type": "string",
+            "description": "PayPal item status: SUCCESS, UNCLAIMED, PENDING, PROCESSING, ONHOLD, FAILED, RETURNED, BLOCKED, REFUNDED, REVERSED, DENIED, CANCELED."
+          },
+          "status_meaning": {
+            "type": "string",
+            "description": "What that status means for the affiliate, in plain words."
+          },
+          "counts_as_paid": {
+            "type": "boolean",
+            "description": "True only for SUCCESS; this is the money in balance.paid."
+          },
+          "payout_email": {
+            "type": "string",
+            "description": "Masked PayPal email."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "batch_status": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          }
+        }
+      },
+      "TransferRow": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string"
+          },
+          "affiliate_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "effective_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "ISO-8601 UTC ending in Z, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 UTC, always ends in Z."
+          }
+        },
+        "additionalProperties": true
+      },
+      "PayoutBalance": {
+        "type": "object",
+        "description": "The affiliate's balance. All times UTC.",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this was computed."
+          },
+          "time_zone": {
+            "type": "string",
+            "const": "UTC"
+          },
+          "trust_status": {
+            "type": "string",
+            "enum": [
+              "untrusted",
+              "trusted"
+            ]
+          },
+          "payable_now": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "held": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "held_schedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "payable_on": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "UTC day."
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$",
+                  "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+                }
+              }
+            }
+          },
+          "in_payout": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Sent to PayPal but not SUCCESS yet."
+          },
+          "in_payout_by_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^-?\\d+\\.\\d{2}$",
+              "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+            },
+            "description": "in_payout split by PayPal status, e.g. {\"UNCLAIMED\": \"46.40\"}."
+          },
+          "paid": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "PayPal items with status SUCCESS only."
+          },
+          "paid_note": {
+            "type": "string"
+          },
+          "minimum_payout": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal string in USD with 2 decimals, e.g. \"8.00\". Never a float."
+          },
+          "meets_minimum": {
+            "type": "boolean"
+          },
+          "payout_ready": {
+            "type": "boolean"
+          },
+          "payout_blocked_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payout_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schedule": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2616,8 +5152,8 @@
             "refreshUrl": "https://app.dwalliance.com/oauth/token/",
             "scopes": {
               "affiliate:join": "Join the affiliate program, manage your channels, see your referrals and commissions, email you your link",
-              "affiliate:manage": "Staff: manage the affiliate program (rates, settings, transfer requests)",
-              "affiliate:transfer": "Staff: approve or reject affiliate transfer requests"
+              "affiliate:manage": "Staff: manage the affiliate program (rates, settings, transfer requests, payout plans and runs)",
+              "affiliate:transfer": "Staff: approve or reject affiliate transfer requests; record trust checks and set or revoke trust"
             }
           }
         }

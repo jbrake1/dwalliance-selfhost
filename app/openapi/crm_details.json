@@ -1,0 +1,376 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DW Alliance CRM contact details",
+    "version": "1.0.0",
+    "description": "One-to-many phones, emails, websites, titles, categories, ratings and external IDs for a CRM person (PRSN) or company (CMPNY) on the session brand (refs #122). Staff session + brand; module CRM right CREATE / READ / UPDATE / DELETE by action. Every create, update and delete is kept in <table>_history. These emails are contact data only and are never used to sign in."
+  },
+  "servers": [
+    {
+      "url": "https://app.dwalliance.com"
+    }
+  ],
+  "paths": {
+    "/crm_details/": {
+      "get": {
+        "operationId": "crmDetailsHelp",
+        "summary": "Types, fields and actions (JSON help)",
+        "responses": {
+          "200": {
+            "description": "Help"
+          }
+        }
+      },
+      "post": {
+        "operationId": "crmDetails",
+        "summary": "create, list, read (get), update, delete or find CRM contact details",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              },
+              "examples": {
+                "createPhone": {
+                  "value": {
+                    "action": "create",
+                    "type": "phone",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "owner_type": "CMPNY",
+                    "owner_id": "COMPANY_ID",
+                    "phone_number": "+1 808-555-0101",
+                    "label": "main"
+                  }
+                },
+                "createManyEmails": {
+                  "value": {
+                    "action": "create",
+                    "type": "email",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "owner_type": "PRSN",
+                    "owner_id": "PERSON_ID",
+                    "items": [
+                      {
+                        "email": "info@example.com",
+                        "label": "work"
+                      },
+                      {
+                        "email": "owner@example.org"
+                      }
+                    ]
+                  }
+                },
+                "createRating": {
+                  "value": {
+                    "action": "create",
+                    "type": "rating",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "owner_type": "CMPNY",
+                    "owner_id": "COMPANY_ID",
+                    "score": 4.8,
+                    "review_count": 127,
+                    "source": "google_maps"
+                  }
+                },
+                "createExternalId": {
+                  "value": {
+                    "action": "create",
+                    "type": "external_id",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "owner_type": "CMPNY",
+                    "owner_id": "COMPANY_ID",
+                    "source_name": "google_maps",
+                    "external_id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
+                    "source_url": "https://www.google.com/maps/place/?q=place_id:ChIJN1t_tDeuEmsRUsoyG83frY4"
+                  }
+                },
+                "listAll": {
+                  "value": {
+                    "action": "list",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "owner_type": "CMPNY",
+                    "owner_id": "COMPANY_ID"
+                  }
+                },
+                "findPlace": {
+                  "value": {
+                    "action": "find",
+                    "type": "external_id",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "source_name": "google_maps",
+                    "external_id": "ChIJN1t_tDeuEmsRUsoyG83frY4"
+                  }
+                },
+                "update": {
+                  "value": {
+                    "action": "update",
+                    "type": "title",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "ROW_ID",
+                    "title": "Founder & Owner"
+                  }
+                },
+                "delete": {
+                  "value": {
+                    "action": "delete",
+                    "type": "website",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "ROW_ID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok true. create: {ok, type, owner_type, owner_id, ids[], id (single row only)}. list with type: {ok, owner_type, owner_id, type, items[]}. list without type: {ok, owner_type, owner_id, details: {phone[], email[], website[], title[], category[], rating[], external_id[]}}. read/get: {ok, type, item}. update: {ok, type, id, item}. delete: {ok, type, id, deleted: true}. find: {ok, type, items[] (up to 50, newest first)}. Each item: id, the type's fields, owner_type, owner_id, created, created_by, last_updated, last_updated_by."
+          },
+          "400": {
+            "description": "Bad action, type, owner or field ({ok:false, error})"
+          },
+          "401": {
+            "description": "No valid session"
+          },
+          "403": {
+            "description": "Brand does not match the session, or missing CRM right"
+          },
+          "404": {
+            "description": "Owner not on this brand, or row not found"
+          },
+          "500": {
+            "description": "Server error (logged)"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Request": {
+        "type": "object",
+        "required": [
+          "action",
+          "session",
+          "brand"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "list",
+              "read",
+              "get",
+              "update",
+              "delete",
+              "find"
+            ]
+          },
+          "type": {
+            "enum": [
+              "phone",
+              "email",
+              "website",
+              "title",
+              "category",
+              "rating",
+              "external_id"
+            ],
+            "description": "Required except for list (no type = all types)"
+          },
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{50}$"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "owner_type": {
+            "enum": [
+              "PRSN",
+              "CMPNY"
+            ]
+          },
+          "owner_id": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Row id for read, update, delete"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object"
+            },
+            "description": "create only: several rows of one type in one transaction"
+          }
+        },
+        "additionalProperties": true
+      },
+      "fields_phone": {
+        "type": "object",
+        "properties": {
+          "phone_number": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "maxLength": 40,
+            "description": "Must contain a digit. Stored as sent (trimmed)."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "e.g. main, mobile, work, fax"
+          }
+        }
+      },
+      "fields_email": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          }
+        }
+      },
+      "fields_website": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "http(s) URL; a bare host like example.com is stored as https://example.com"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          }
+        }
+      },
+      "fields_title": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Job title, headline or position"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "e.g. position, headline, job_title"
+          }
+        }
+      },
+      "fields_category": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Category or industry name"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "e.g. google_category, industry"
+          }
+        }
+      },
+      "fields_rating": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999.99,
+            "description": "2 decimals"
+          },
+          "review_count": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "e.g. google_maps, yelp"
+          }
+        }
+      },
+      "fields_external_id": {
+        "type": "object",
+        "properties": {
+          "source_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "e.g. google_maps, linkedin, apify"
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255,
+            "description": "e.g. Google placeId"
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048
+          }
+        }
+      }
+    }
+  }
+}

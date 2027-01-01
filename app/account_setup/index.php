@@ -12,6 +12,7 @@ const NEW_ACCOUNT_RIGHTS = [
     'NOTE' => ['CREATE', 'READ', 'UPDATE', 'DELETE'],
     'DNS' => ['CREATE', 'READ', 'UPDATE', 'DELETE'],
     'DOMAIN' => ['CREATE', 'READ', 'UPDATE', 'DELETE'],
+    'EMAIL_RELAY' => ['CREATE', 'READ', 'UPDATE', 'DELETE'],   // /email_relay (refs #124): the brand's own SMTP relays
 ];
 
 function confirmCode(): string

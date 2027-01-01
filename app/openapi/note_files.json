@@ -1,0 +1,126 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance note files",
+  "version": "1.0.0",
+  "description": "Links between notes and files (photos, documents).\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/note_files/ (read-only).\n\nsession: Send the session id as JSON field session or as cookie session.\n\nscope: A person only sees and changes their own links on this session brand."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/note_files/"
+ },
+ "paths": {
+  "/note_files/": {
+   "get": {
+    "operationId": "NoteFilesHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "NoteFiles",
+    "summary": "DW Alliance note files: create, update, delete, read, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete",
+           "read",
+           "search"
+          ],
+          "description": "required: create, update, delete, read, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "JSON field session or cookie session. Required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "required for update, delete, read"
+         },
+         "note_id": {
+          "type": "string",
+          "description": "create: required, one of your notes. update: optional. search: optional exact filter"
+         },
+         "file_id": {
+          "type": "string",
+          "description": "create: required, one of your files. update: optional. search: optional exact filter"
+         },
+         "order": {
+          "type": "string",
+          "description": "search: optional ascend or descend (asc/desc ok). Default descend, newest first by created"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: optional whole number from 1 to 100. Default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/note_files/index.php). Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create": "Needs a session with NOTE CREATE or SUPER_ADMIN. note_id and file_id are required; both must be yours on this brand. The same note_id + file_id pair can only be linked once. Returns ok, message, id.",
+  "update": "Needs a session with NOTE UPDATE or SUPER_ADMIN, and id. Optional note_id and/or file_id, checked the same way as create.",
+  "delete": "Needs a session with NOTE DELETE or SUPER_ADMIN, and id. Removes only the link, not the note or file.",
+  "read": "Needs a session with NOTE READ or SUPER_ADMIN, and id.",
+  "search": "Needs a session with NOTE READ. Filters are optional: note_id, file_id (exact). order is ascend or descend, or asc or desc (default descend by created). limit 1 to 100, default 100."
+ },
+ "x-live-help": {
+  "path": "/note_files",
+  "session": "Send the session id as JSON field session or as cookie session.",
+  "actions": {
+   "create": "Needs a session with NOTE CREATE or SUPER_ADMIN. note_id and file_id are required; both must be yours on this brand. The same note_id + file_id pair can only be linked once. Returns ok, message, id.",
+   "update": "Needs a session with NOTE UPDATE or SUPER_ADMIN, and id. Optional note_id and/or file_id, checked the same way as create.",
+   "delete": "Needs a session with NOTE DELETE or SUPER_ADMIN, and id. Removes only the link, not the note or file.",
+   "read": "Needs a session with NOTE READ or SUPER_ADMIN, and id.",
+   "search": "Needs a session with NOTE READ. Filters are optional: note_id, file_id (exact). order is ascend or descend, or asc or desc (default descend by created). limit 1 to 100, default 100."
+  },
+  "scope": "A person only sees and changes their own links on this session brand."
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

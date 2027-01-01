@@ -178,7 +178,7 @@ try {
 if ($session === null) {
     fail($sent, 'a valid session is required', 401);
 }
-$brand = need($sent, 'brand');
+$brand = isset($session['oauth_grant']) && !isset($sent['brand']) ? (string)$session['brand'] : need($sent, 'brand');
 if ($brand !== (string)$session['brand']) {
     fail($sent, 'brand does not match this session', 403);
 }

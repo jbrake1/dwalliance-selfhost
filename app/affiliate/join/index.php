@@ -51,10 +51,10 @@ function joinProgramView(array $view): array
 
 function joinUrl(): string
 {
-    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? DwBrand::appHost()));
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'app.dwalliance.com'));
     $host = preg_replace('/:\d+$/', '', $host) ?? $host;
     if (!preg_match('/^[a-z0-9.-]+$/', $host)) {
-        $host = DwBrand::appHost();
+        $host = 'app.dwalliance.com';
     }
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
@@ -132,15 +132,15 @@ function render(array $view): void
     $first = (string)($view['first_name'] ?? '');
     $last = (string)($view['last_name'] ?? '');
     $company = (string)($view['company_name'] ?? '');
+    $country = strtoupper((string)($view['country'] ?? ''));
+    $payoutEmail = (string)($view['payout_email'] ?? '');
     $affiliateId = (string)($view['affiliate_id'] ?? '');
     $channels = is_array($view['channels'] ?? null) ? $view['channels'] : [];
-    $terms = (string)($view['terms'] ?? DwAffiliate::defaultTerms());
+    $terms = (string)($view['terms'] ?? DwAffiliate::TERMS);
     $heading = (string)($view['heading'] ?? 'Affiliate program');
     $intro = (string)($view['intro'] ?? 'Join as a DW Alliance affiliate. After you verify your email, tell us who you are and the channels you will use.');
     $pageTitle = (string)($view['page_title'] ?? 'Join the DW Alliance affiliate program');
     header('Content-Type: text/html; charset=utf-8');
-    require_once '/var/www/html/lib/DwBrand.php';
-    DwBrand::themeOutput(); // page text follows the configured brand (lib/DwBrand.php)
     echo '<!DOCTYPE html>' . "\n";
     ?>
 <html lang="en">
@@ -180,7 +180,7 @@ function render(array $view): void
   <p>If you reached this page by mistake, visit the site you were invited from.</p>
   </main></body></html>
   <?php return; endif; ?>
-  <div class="terms"><strong>Terms:</strong> <?= h($terms) ?></div>
+  <div class="terms"><strong>Terms:</strong> <?= h($terms) ?> <a href="/affiliate/terms/">Read the full Affiliate Program Terms</a>.</div>
 <?php if ($error !== ''): ?>
   <div class="card error"><?= h($error) ?><?php if ($subscribeUrl !== ''): ?> <a href="<?= h($subscribeUrl) ?>">Subscribe</a><?php endif; ?></div>
 <?php endif; ?>
@@ -223,6 +223,15 @@ function render(array $view): void
       </div>
       <label for="company_name">Company or business name (optional)</label>
       <input id="company_name" name="company_name" maxlength="100" value="<?= h($company) ?>">
+      <label for="country">Country</label>
+      <select id="country" name="country" required>
+        <option value="US"<?= $country === 'US' || $country === '' ? ' selected' : '' ?>>United States</option>
+        <option value="OTHER"<?= $country !== 'US' && $country !== '' ? ' selected' : '' ?>>Another country (not eligible yet)</option>
+      </select>
+      <p class="muted">The program is open only to individuals and businesses in the United States.</p>
+      <label for="payout_email">PayPal email for payouts (required)</label>
+      <input id="payout_email" name="payout_email" type="email" maxlength="255" required value="<?= h($payoutEmail) ?>" autocomplete="email">
+      <p class="muted">Commissions are paid monthly through PayPal once your balance is at least $5.00. See the <a href="/affiliate/terms/">Affiliate Program Terms</a>.</p>
       <div class="actions"><button type="submit">Save information</button></div>
     </form>
   </div>
@@ -413,7 +422,7 @@ if ($method === 'POST' && $action === 'send_my_link' && !wantsJson() && $bearerS
 }
 
 // Self-service reads and the referral link by email (refs #74). Cookie session or Bearer; JSON only.
-if (in_array($action, ['me', 'referrals', 'commission_summary', 'send_my_link', 'report', 'email_report'], true)) {
+if (in_array($action, ['me', 'referrals', 'commission_summary', 'send_my_link', 'report', 'email_report', 'update_payout_details', 'payout_balance'], true)) {
     $GLOBALS['DW_AFF_JSON'] = true;
     if ($session === null) {
         Dw::jsonOut(401, ['ok' => false, 'error' => 'verify your email first (or connect with the affiliate:join permission)']);
@@ -445,6 +454,12 @@ if (in_array($action, ['me', 'referrals', 'commission_summary', 'send_my_link', 
         $out = DwAffiliateApi::referrals($db, $aidNow, (int)(joinField('limit') ?: 50), (int)(joinField('offset') ?: 0));
     } elseif ($action === 'commission_summary') {
         $out = DwAffiliateApi::commissionSummary($db, $aidNow);
+    } elseif ($action === 'update_payout_details') {
+        // Own PayPal payout email and country (US only, refs #95).
+        $out = DwAffiliate::savePayoutDetails($db, $aidNow, joinField('payout_email'), joinField('country'));
+    } elseif ($action === 'payout_balance') {
+        require_once '/var/www/html/lib/DwAffiliatePayout.php';
+        $out = DwAffiliatePayout::balance($db, $aidNow);
     } elseif ($action === 'report' || $action === 'email_report') {
         // On-demand reports (refs #74): own affiliate on this brand only. Email goes only to the affiliate's verified address.
         $in = is_array($jsonBody ?? null) && $jsonBody !== [] ? $jsonBody : $_POST;
@@ -479,11 +494,13 @@ if ($method === 'POST' && in_array($action, ['save_profile', 'add_channel', 'upd
             $session,
             joinField('first_name'),
             joinField('last_name'),
-            joinField('company_name')
+            joinField('company_name'),
+            joinField('country'),
+            joinField('payout_email')
         );
         $mailed = false;
         if (!empty($result['ok']) && !$hadAffiliate && $brandBefore !== null) {
-            // Codes go out only by email (owner's rule): the new affiliate's code and link go to the verified address.
+            // Codes go out only by email (the operator's rule): the new affiliate's code and link go to the verified address.
             $mailed = !empty(DwAffiliateApi::emailReferralLink($db, (string)$result['affiliate_id'], $brandBefore, 'join')['ok']);
         }
         if (wantsJson()) {

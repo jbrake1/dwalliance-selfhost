@@ -34,7 +34,7 @@ function shown(array $sent): array
 function expected(): array
 {
     return [
-'action' => 'list, set_editor_enabled, set_banner_style, set_watermark, grant_editor, revoke_editor, grant_super_admin, revoke_super_admin, grant_affiliate, revoke_affiliate',
+'action' => 'list, set_editor_enabled, set_banner_style, set_watermark, grant_editor, revoke_editor, grant_super_admin, revoke_super_admin, grant_affiliate, revoke_affiliate, grant_email_relay, revoke_email_relay',
         'session' => 'Optional for scripts. Otherwise __Host-dw_s (customer domain) or session cookie; Admin UI never asks for it.',
         'brand' => 'optional when it matches the signed-in session brand; otherwise required',
         'rights' => 'SUPER_ADMIN on this brand',
@@ -69,6 +69,8 @@ function help(): void
             'revoke_super_admin' => 'email. Refuses if it would remove the last SUPER_ADMIN.',
             'grant_affiliate' => 'email. Brand-wide AFFILIATE (READ/CREATE/UPDATE/DELETE). Super admins already manage the program.',
             'revoke_affiliate' => 'email. Removes the AFFILIATE permission only.',
+            'grant_email_relay' => 'email. Brand-wide EMAIL_RELAY (CREATE/READ/UPDATE/DELETE): the brand\'s own SMTP relays and CRM sends at /email_relay (refs #124). Super admins already have it.',
+            'revoke_email_relay' => 'email. Removes EMAIL_RELAY rights from that person on this brand.',
         ],
         'notes' => [
             'EDITOR is per domain; SUPER_ADMIN can edit every domain of the brand and is the only role that can change these settings.',
@@ -435,7 +437,7 @@ if ($sent === []) {
 }
 
 $action = strtolower(trim((string)($sent['action'] ?? '')));
-$allowed = ['list', 'set_editor_enabled', 'set_banner_style', 'set_watermark', 'grant_editor', 'revoke_editor', 'grant_super_admin', 'revoke_super_admin', 'grant_affiliate', 'revoke_affiliate'];
+$allowed = ['list', 'set_editor_enabled', 'set_banner_style', 'set_watermark', 'grant_editor', 'revoke_editor', 'grant_super_admin', 'revoke_super_admin', 'grant_affiliate', 'revoke_affiliate', 'grant_email_relay', 'revoke_email_relay'];
 if (!in_array($action, $allowed, true)) {
     fail($sent, 'action must be one of: ' . implode(', ', $allowed));
 }
@@ -822,6 +824,24 @@ try {
         }
         $res = DwAffiliate::revokeManager($db, $pid, $brand);
         Dw::jsonOut(200, ['ok' => true, 'email' => $email, 'existed' => !empty($res['existed']), 'revoked' => !empty($res['revoked'])]);
+        exit;
+    }
+
+    if ($action === 'grant_email_relay' || $action === 'revoke_email_relay') {
+        require_once '/var/www/html/lib/DwEmailRelay.php';
+        $email = needEmail($sent);
+        $person = DwPermissions::personByEmail($email, $brand);
+        if ($person === null) {
+            fail($sent, 'no person with that email on this brand; create them with /crm and /relation first', 404);
+        }
+        $pid = (string)$person['id'];
+        if ($action === 'grant_email_relay') {
+            $n = DwEmailRelay::grantRights($db, $pid, $brand, $by);
+            Dw::jsonOut(200, ['ok' => true, 'email' => $email, 'granted' => $n, 'module' => DwEmailRelay::MODULE, 'rights' => DwEmailRelay::RIGHTS]);
+            exit;
+        }
+        $n = DwEmailRelay::revokeRights($db, $pid, $brand);
+        Dw::jsonOut(200, ['ok' => true, 'email' => $email, 'revoked' => $n, 'module' => DwEmailRelay::MODULE]);
         exit;
     }
 

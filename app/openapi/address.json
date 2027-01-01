@@ -1,0 +1,211 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance addresses",
+  "version": "1.0.0",
+  "description": "Customer and staff addresses (billing, shipping).\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/address/ (read-only).\n\nwho: {\"customer\": \"Signed in on the store domain. No session field; only your own addresses.\", \"staff\": \"Send session and brand (from /session). Needs CRM rights. Send owner_type PRSN or CMPNY and owner_id (a person or company on your brand).\"}"
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/address/"
+ },
+ "paths": {
+  "/address/": {
+   "get": {
+    "operationId": "AddressHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Address",
+    "summary": "DW Alliance addresses: create, update, delete, read, list",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete",
+           "read",
+           "list"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "address": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "address_id": {
+          "type": "string",
+          "description": "Used by: create, update, delete, read. See the action description."
+         },
+         "address_type": {
+          "type": "string",
+          "description": "Used by: create, update, list. See the action description."
+         },
+         "addresses": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "city": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "country": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "customer": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "line_1": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "line_2": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "line_3": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "owner_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "owner_type": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "staff": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "state": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "zipcode": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "line_1",
+          "city",
+          "state",
+          "zipcode",
+          "line_2",
+          "line_3",
+          "country",
+          "address_type",
+          "address_id"
+         ],
+         "update": [
+          "address_id",
+          "line_1",
+          "line_2",
+          "line_3",
+          "city",
+          "state",
+          "zipcode",
+          "country",
+          "address_type"
+         ],
+         "delete": [
+          "address_id",
+          "address"
+         ],
+         "read": [
+          "address_id"
+         ],
+         "list": [
+          "addresses",
+          "customer",
+          "owner_type",
+          "owner_id",
+          "staff",
+          "address_type"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create": "line_1, city, state, zipcode required; line_2, line_3, country (default US) optional; address_type Billing, Shipping or Other (default Shipping). Returns address_id.",
+  "update": "address_id plus any fields to change (line_1, line_2, line_3, city, state, zipcode, country, address_type). Send an empty string to clear an optional line.",
+  "delete": "address_id. Past orders keep their own copy of the address.",
+  "read": "address_id.",
+  "list": "Your addresses (customer), or owner_type + owner_id (staff). Optional address_type."
+ },
+ "x-live-help": {
+  "ok": true,
+  "path": "/address/",
+  "who": {
+   "customer": "Signed in on the store domain. No session field; only your own addresses.",
+   "staff": "Send session and brand (from /session). Needs CRM rights. Send owner_type PRSN or CMPNY and owner_id (a person or company on your brand)."
+  },
+  "actions": {
+   "create": "line_1, city, state, zipcode required; line_2, line_3, country (default US) optional; address_type Billing, Shipping or Other (default Shipping). Returns address_id.",
+   "update": "address_id plus any fields to change (line_1, line_2, line_3, city, state, zipcode, country, address_type). Send an empty string to clear an optional line.",
+   "delete": "address_id. Past orders keep their own copy of the address.",
+   "read": "address_id.",
+   "list": "Your addresses (customer), or owner_type + owner_id (staff). Optional address_type."
+  },
+  "history": "Every create, update and delete writes address_history in the same transaction (UPDATE and DELETE keep the old row)."
+ },
+ "x-todo": [
+  "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+ ]
+}
