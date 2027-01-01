@@ -5,7 +5,7 @@ require_once '/var/www/html/lib/DwDomain.php';
 require_once '/var/www/html/lib/DwSitemap.php';
 
 const WEB_ROOT = '/var/www/html';
-const RESERVED = ['lib', 'files', 'session', 'account_setup', 'relation', 'crm', 'dns', 'notes', 'note_files', 'domain', 'internal-files', 'markup', 'permissions', '_dw', 'store', 'address', 'customer_session', 'end_user_account_setup', 'affiliates', 'affiliate', 'link_tree'];
+const RESERVED = ['lib', 'files', 'session', 'account_setup', 'relation', 'crm', 'dns', 'notes', 'note_files', 'domain', 'internal-files', 'markup', 'permissions', '_dw', 'store', 'address', 'customer_session', 'end_user_account_setup', 'affiliates', 'affiliate', 'link_tree', 'crm_details', 'email_relay', 'tasks', 'teams', 'employees', 'email', 'newsletter', 'fast_path'];
 const BLOCKED_EXT = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phps', 'htaccess'];
 const MIME = [
     'JPG' => 'image/jpeg', 'PNG' => 'image/png', 'GIF' => 'image/gif', 'WEBP' => 'image/webp',
@@ -155,6 +155,20 @@ foreach ($parts as $p) {
 $fileName = $fileParts[count($fileParts) - 1];
 $filePath = implode('/', array_slice($fileParts, 0, -1));
 if (in_array(strtolower(pathinfo($fileName, PATHINFO_EXTENSION)), BLOCKED_EXT, true)) {
+    // Folder address without the trailing slash (refs #113): 301 to the slash version when the brand has
+    // that folder's index.html. Customer domains only, GET/HEAD only, keeps the query string. Fail open to the 404.
+    if (!empty($GLOBALS['DW_HTML_404'])) {
+        try {
+            require_once WEB_ROOT . '/lib/DwFolderSlash.php';
+            $slashTo = DwFolderSlash::locationFor($db, $brandCode, $parts, $fileParts, $path, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), $uri);
+            if ($slashTo !== null) {
+                header('Location: ' . $slashTo, true, 301);
+                header('Cache-Control: no-cache');
+                exit;
+            }
+        } catch (Throwable $e) {
+        }
+    }
     notFound();
 }
 

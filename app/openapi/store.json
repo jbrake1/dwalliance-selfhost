@@ -1,0 +1,3369 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance online store",
+  "version": "1.0.0",
+  "description": "Store API: catalog, cart, checkout, invoices, payments, inventory, shipments, restock notifications, settings and entitlements. POST JSON with action to each path.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help at https://app.dwalliance.com/store/ and each subpath, plus production code under app-host /srv/app/html/store/ (read-only)."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/store/"
+ },
+ "paths": {
+  "/store/": {
+   "get": {
+    "operationId": "storeHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   }
+  },
+  "/store/products/": {
+   "post": {
+    "operationId": "StoreProducts",
+    "summary": "/store/products/: list, read",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list",
+           "read"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "categories": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "category_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "descriptions": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "images": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "limit": {
+          "type": "integer",
+          "description": "Used by: list. See the action description."
+         },
+         "offset": {
+          "type": "integer",
+          "description": "Used by: list. See the action description."
+         },
+         "price": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "products": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "slug": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "variants": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "company_id",
+          "category_id",
+          "limit",
+          "offset",
+          "products",
+          "price"
+         ],
+         "read": [
+          "product_id",
+          "slug",
+          "variants",
+          "descriptions",
+          "images",
+          "categories"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Public. Optional company_id, category_id, limit (1-100), offset. Active products with price and default variant.",
+     "read": "Public. product_id or slug. Product with variants, descriptions, images, categories and claiming companies."
+    }
+   }
+  },
+  "/store/products/categories/": {
+   "post": {
+    "operationId": "StoreProductsCategories",
+    "summary": "/store/products/categories/: list",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "company_id",
+          "store"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Public. Optional company_id. Categories of the store."
+    }
+   }
+  },
+  "/store/search/": {
+   "post": {
+    "operationId": "StoreSearch",
+    "summary": "/store/search/: search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "search"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "description": {
+          "type": "string",
+          "description": "Used by: search. See the action description."
+         },
+         "name": {
+          "type": "string",
+          "description": "Used by: search. See the action description."
+         },
+         "products": {
+          "type": "string",
+          "description": "Used by: search. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "search": [
+          "products",
+          "name",
+          "description"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "search": "Public. q (2+ characters). Active products whose name or description contains q."
+    }
+   }
+  },
+  "/store/product/": {
+   "post": {
+    "operationId": "StoreProduct",
+    "summary": "/store/product/: create, update, delete, claim, unclaim",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete",
+           "claim",
+           "unclaim"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "active": {
+          "type": "string",
+          "description": "Used by: create, update, delete. See the action description."
+         },
+         "cart": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: create, claim, unclaim. See the action description."
+         },
+         "description": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "entitlements": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "name": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "no_banner": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "order": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "price": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "product": {
+          "type": "string",
+          "description": "Used by: create, delete, claim. See the action description."
+         },
+         "product_company": {
+          "type": "string",
+          "description": "Used by: claim. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: update, delete, claim, unclaim. See the action description."
+         },
+         "slug": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "stock": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "variant_billing_interval": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "variant_billing_interval_count": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "variant_name": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "variant_price": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "company_id",
+          "name",
+          "price",
+          "slug",
+          "active",
+          "variant_name",
+          "variant_price",
+          "stock",
+          "description",
+          "product",
+          "store",
+          "entitlements",
+          "no_banner",
+          "variant_billing_interval",
+          "variant_billing_interval_count"
+         ],
+         "update": [
+          "product_id",
+          "name",
+          "slug",
+          "price",
+          "active",
+          "entitlements",
+          "no_banner",
+          "store"
+         ],
+         "delete": [
+          "product_id",
+          "product",
+          "cart",
+          "order",
+          "active"
+         ],
+         "claim": [
+          "product_id",
+          "company_id",
+          "product",
+          "product_company"
+         ],
+         "unclaim": [
+          "product_id",
+          "company_id"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "create": "Staff. company_id, name, price; optional slug, active (default true), variant_name (default \"Default\"), variant_price, stock, description. Creates the product, its company claim and a default variant in one transaction. DW Alliance LLC store only: entitlements (\"no_banner\") plus variant_billing_interval (MONTH or YEAR) and variant_billing_interval_count.",
+     "update": "Staff. product_id plus name, slug, price, active or entitlements (\"no_banner\", or \"\" to clear; DW Alliance LLC store only).",
+     "delete": "Staff. product_id. Refused once the product is in a cart or an order (set active false instead).",
+     "claim": "Staff. product_id, company_id. Another company on the brand claims the product (product_company).",
+     "unclaim": "Staff. product_id, company_id. The last claim cannot be removed."
+    }
+   }
+  },
+  "/store/product/variants/": {
+   "post": {
+    "operationId": "StoreProductVariants",
+    "summary": "/store/product/variants/: list, create, update, delete",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list",
+           "create",
+           "update",
+           "delete"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "billing_interval": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "billing_interval_count": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "cart": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "description": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "name": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "order": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "paypal_plan_id": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "plan": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "position": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "price": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "product": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: list, create. See the action description."
+         },
+         "sandbox": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "stock": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "tracked": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: update, delete. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "product_id"
+         ],
+         "create": [
+          "product_id",
+          "name",
+          "price",
+          "product",
+          "stock",
+          "tracked",
+          "position",
+          "description",
+          "billing_interval",
+          "billing_interval_count",
+          "store",
+          "paypal_plan_id",
+          "sandbox",
+          "plan"
+         ],
+         "update": [
+          "variant_id",
+          "paypal_plan_id"
+         ],
+         "delete": [
+          "variant_id",
+          "cart",
+          "order"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Public. product_id.",
+     "create": "Staff. product_id, name; optional price (blank = product price), stock (blank = not tracked), position, description (JSON object), billing_interval (NONE, MONTH, YEAR), billing_interval_count (1-12; MONTH/YEAR on the DW Alliance LLC store only) and paypal_plan_id (P-… sandbox/live plan id).",
+     "update": "Staff. variant_id plus fields, including paypal_plan_id (empty clears it).",
+     "delete": "Staff. variant_id. Not the last variant, and not once in a cart or an order."
+    }
+   }
+  },
+  "/store/product/description/": {
+   "post": {
+    "operationId": "StoreProductDescription",
+    "summary": "/store/product/description/: create, update, delete",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "description": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "description_id": {
+          "type": "string",
+          "description": "Used by: update, delete. See the action description."
+         },
+         "main": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "used_location": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "product_id",
+          "description",
+          "used_location",
+          "main"
+         ],
+         "update": [
+          "description_id",
+          "description",
+          "used_location"
+         ],
+         "delete": [
+          "description_id"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "create": "Staff. product_id, description; optional used_location (default \"main\"; one description per location).",
+     "update": "Staff. description_id plus description or used_location.",
+     "delete": "Staff. description_id."
+    }
+   }
+  },
+  "/store/product/categories/": {
+   "post": {
+    "operationId": "StoreProductCategories",
+    "summary": "/store/product/categories/: create, update, delete, link, unlink",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete",
+           "link",
+           "unlink"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "categories": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "category": {
+          "type": "string",
+          "description": "Used by: link. See the action description."
+         },
+         "category_id": {
+          "type": "string",
+          "description": "Used by: update, delete, link. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "description": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "links": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "name": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "parent_id": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "position": {
+          "type": "string",
+          "description": "Used by: create, update, link. See the action description."
+         },
+         "product": {
+          "type": "string",
+          "description": "Used by: delete, link. See the action description."
+         },
+         "product_category_id": {
+          "type": "string",
+          "description": "Used by: unlink. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: link. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: link. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "company_id",
+          "name",
+          "parent_id",
+          "position",
+          "description"
+         ],
+         "update": [
+          "category_id",
+          "name",
+          "parent_id",
+          "position",
+          "description"
+         ],
+         "delete": [
+          "category_id",
+          "categories",
+          "product",
+          "links"
+         ],
+         "link": [
+          "category_id",
+          "product_id",
+          "variant_id",
+          "position",
+          "product",
+          "category"
+         ],
+         "unlink": [
+          "product_category_id"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "create": "Staff. company_id, name; optional parent_id (same company), position, description (JSON object).",
+     "update": "Staff. category_id plus name, parent_id, position, description.",
+     "delete": "Staff. category_id (no child categories). Removes its product links.",
+     "link": "Staff. category_id, product_id; optional variant_id (default: first variant), position. The product must be claimed by the category's company.",
+     "unlink": "Staff. product_category_id."
+    }
+   }
+  },
+  "/store/product/images/": {
+   "post": {
+    "operationId": "StoreProductImages",
+    "summary": "/store/product/images/: create, update, delete",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "associated_id": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "description": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "file": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "file_id": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "id_type": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "image_id": {
+          "type": "string",
+          "description": "Used by: update, delete. See the action description."
+         },
+         "position": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "id_type",
+          "associated_id",
+          "file_id",
+          "file",
+          "position",
+          "description"
+         ],
+         "update": [
+          "image_id",
+          "file_id",
+          "position",
+          "description"
+         ],
+         "delete": [
+          "image_id"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "create": "Staff. id_type PRODUCT, PRODUCT_VARIANT or CATEGORY, associated_id, file_id (a /files file on the brand); optional position, description (JSON object).",
+     "update": "Staff. image_id plus file_id, position or description.",
+     "delete": "Staff. image_id."
+    }
+   }
+  },
+  "/store/cart/": {
+   "post": {
+    "operationId": "StoreCart",
+    "summary": "/store/cart/: add, update, remove, read, mine, delete",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "add",
+           "update",
+           "remove",
+           "read",
+           "mine",
+           "delete"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "cart": {
+          "type": "string",
+          "description": "Used by: add. See the action description."
+         },
+         "cart_id": {
+          "type": "string",
+          "description": "Used by: add, update, remove, read, delete. See the action description."
+         },
+         "checked": {
+          "type": "string",
+          "description": "Used by: delete. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: add. See the action description."
+         },
+         "customer": {
+          "type": "string",
+          "description": "Used by: add, mine. See the action description."
+         },
+         "item_id": {
+          "type": "string",
+          "description": "Used by: update, remove. See the action description."
+         },
+         "notes": {
+          "type": "string",
+          "description": "Used by: add. See the action description."
+         },
+         "quantity": {
+          "type": "integer",
+          "description": "Used by: add, update. See the action description."
+         },
+         "target_domain": {
+          "type": "string",
+          "description": "Used by: add. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: add, update, remove. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "add": [
+          "customer",
+          "variant_id",
+          "quantity",
+          "cart_id",
+          "notes",
+          "company_id",
+          "target_domain",
+          "cart"
+         ],
+         "update": [
+          "cart_id",
+          "variant_id",
+          "item_id",
+          "quantity"
+         ],
+         "remove": [
+          "cart_id",
+          "variant_id",
+          "item_id"
+         ],
+         "read": [
+          "cart_id"
+         ],
+         "mine": [
+          "customer"
+         ],
+         "delete": [
+          "cart_id",
+          "checked"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "add": "Public or customer. variant_id, quantity (1-999); optional cart_id, notes, company_id. For an upgrade such as No Banner also target_domain (the site it is for, e.g. \"example.com\"; you must be a SUPER_ADMIN of that site; one site per cart line); quantity = billing periods (1-12). Without cart_id a new cart is made and its server-generated cart_id is returned. One line per variant: adding again raises the quantity.",
+     "update": "cart_id, variant_id (or item_id), quantity (0 removes the line).",
+     "remove": "cart_id, variant_id (or item_id).",
+     "read": "cart_id.",
+     "mine": "Customer. Carts of the signed-in customer.",
+     "delete": "cart_id. Not once it has been checked out."
+    }
+   }
+  },
+  "/store/checkout/": {
+   "post": {
+    "operationId": "StoreCheckout",
+    "summary": "/store/checkout/: quote, checkout",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "quote",
+           "checkout"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "addresses": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "billing_address_id": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "cart_id": {
+          "type": "string",
+          "description": "Used by: quote, checkout. See the action description."
+         },
+         "customer": {
+          "type": "string",
+          "description": "Used by: quote, checkout. See the action description."
+         },
+         "flat": {
+          "type": "string",
+          "description": "Used by: quote, checkout. See the action description."
+         },
+         "invoice": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "lines": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "now": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "order": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "payment": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "price": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "shipping": {
+          "type": "string",
+          "description": "Used by: quote, checkout. See the action description."
+         },
+         "shipping_address_id": {
+          "type": "string",
+          "description": "Used by: quote, checkout. See the action description."
+         },
+         "state": {
+          "type": "string",
+          "description": "Used by: quote. See the action description."
+         },
+         "stock": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         },
+         "total": {
+          "type": "string",
+          "description": "Used by: quote. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: checkout. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "quote": [
+          "customer",
+          "cart_id",
+          "shipping_address_id",
+          "state",
+          "flat",
+          "shipping",
+          "total"
+         ],
+         "checkout": [
+          "cart_id",
+          "shipping_address_id",
+          "addresses",
+          "billing_address_id",
+          "shipping",
+          "invoice",
+          "order",
+          "lines",
+          "product_id",
+          "variant_id",
+          "price",
+          "flat",
+          "stock",
+          "now",
+          "payment",
+          "store",
+          "customer"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "quote": "Public or customer. cart_id plus shipping_address_id (signed-in customer) or state (estimate, e.g. \"HI\"). Subtotal, flat-rate shipping, Hawaii GET and total, computed exactly as checkout will. Nothing is saved.",
+     "checkout": "Customer. cart_id, shipping_address_id (one of your /address/ addresses); optional billing_address_id (default: the shipping address). Creates a PENDING invoice with invoice.cart_id set, order lines (product_id + variant_id + price), flat-rate shipping, Hawaii GET for HI shipping addresses, and one SHIPPING and one BILLING address copy. Tracked stock comes off now. No payment is taken: the store contacts the customer to arrange payment. Emails a confirmation to the customer and a copy to the store."
+    }
+   }
+  },
+  "/store/settings/": {
+   "post": {
+    "operationId": "StoreSettings",
+    "summary": "/store/settings/: read, update",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "read",
+           "update"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: read, update. See the action description."
+         },
+         "defaults": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "enabled": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "free_shipping_over": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "hi_get_rate": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "overrides": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "paypal": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "paypal_enabled": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "percent": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "settings": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "shipping_flat": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: read, update. See the action description."
+         },
+         "store_email": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "tax_shipping": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "read": [
+          "company_id",
+          "store",
+          "settings",
+          "defaults",
+          "overrides"
+         ],
+         "update": [
+          "company_id",
+          "shipping_flat",
+          "free_shipping_over",
+          "hi_get_rate",
+          "percent",
+          "tax_shipping",
+          "store_email",
+          "paypal_enabled",
+          "store",
+          "paypal",
+          "enabled"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "read": "Staff. company_id. Effective store settings: defaults from store.json with this company's overrides.",
+     "update": "Staff (SUPER_ADMIN or STORE UPDATE). company_id plus any of shipping_flat, free_shipping_over, hi_get_rate (percent, e.g. \"4.712\"), tax_shipping (true/false), store_email, paypal_enabled (true/false; also requires store.json paypal.enabled). Send null to go back to the default."
+    }
+   }
+  },
+  "/store/invoice/": {
+   "post": {
+    "operationId": "StoreInvoice",
+    "summary": "/store/invoice/: read, list, update",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "read",
+           "list",
+           "update"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "addresses": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "invoice_id": {
+          "type": "string",
+          "description": "Used by: read, update. See the action description."
+         },
+         "invoices": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "lines": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "payments": {
+          "type": "string",
+          "description": "Used by: read, update. See the action description."
+         },
+         "shipments": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "shipping": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "status": {
+          "type": "string",
+          "description": "Used by: list, update. See the action description."
+         },
+         "tax": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "total": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "read": [
+          "invoice_id",
+          "lines",
+          "addresses",
+          "payments",
+          "shipments"
+         ],
+         "list": [
+          "invoices",
+          "company_id",
+          "status"
+         ],
+         "update": [
+          "invoice_id",
+          "tax",
+          "shipping",
+          "total",
+          "status",
+          "payments"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "read": "Customer (own) or staff. invoice_id. With lines, addresses, payments and shipments.",
+     "list": "Customer: own invoices. Staff: optional company_id, status.",
+     "update": "Staff. invoice_id plus tax, shipping (recomputes total) or status (PENDING, VOIDED, REFUNDED). PAID is set by payments."
+    }
+   }
+  },
+  "/store/invoice/payment/": {
+   "post": {
+    "operationId": "StoreInvoicePayment",
+    "summary": "/store/invoice/payment/: create, update, list, paypal_start, paypal_capture, paypal_subscription_client, paypal_quote, paypal_subscribe",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "list",
+           "paypal_start",
+           "paypal_capture",
+           "paypal_subscription_client",
+           "paypal_quote",
+           "paypal_subscribe"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "amount": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "approve_url": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "billing_address_id": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "custom_id": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "domain": {
+          "type": "string",
+          "description": "Used by: paypal_quote, paypal_subscribe. See the action description."
+         },
+         "enabled": {
+          "type": "string",
+          "description": "Used by: paypal_start. See the action description."
+         },
+         "guarantee": {
+          "type": "string",
+          "description": "Used by: paypal_quote. See the action description."
+         },
+         "invoice": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "invoice_id": {
+          "type": "string",
+          "description": "Used by: create, list, paypal_start, paypal_capture. See the action description."
+         },
+         "method": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "payment": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "payment_id": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "paypal": {
+          "type": "string",
+          "description": "Used by: paypal_start. See the action description."
+         },
+         "paypal_enabled": {
+          "type": "string",
+          "description": "Used by: paypal_start. See the action description."
+         },
+         "paypal_order_id": {
+          "type": "string",
+          "description": "Used by: paypal_capture. See the action description."
+         },
+         "plan": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "price": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "provider": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "provider_ref": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "shipping_address_id": {
+          "type": "string",
+          "description": "Used by: paypal_quote, paypal_subscribe. See the action description."
+         },
+         "status": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: paypal_start. See the action description."
+         },
+         "tax": {
+          "type": "string",
+          "description": "Used by: paypal_subscribe. See the action description."
+         },
+         "total": {
+          "type": "string",
+          "description": "Used by: paypal_quote. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: paypal_quote, paypal_subscribe. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "invoice_id",
+          "amount",
+          "method",
+          "payment",
+          "provider",
+          "status",
+          "provider_ref"
+         ],
+         "update": [
+          "payment_id",
+          "status",
+          "provider_ref"
+         ],
+         "list": [
+          "invoice_id"
+         ],
+         "paypal_start": [
+          "invoice_id",
+          "store",
+          "paypal",
+          "enabled",
+          "paypal_enabled"
+         ],
+         "paypal_capture": [
+          "invoice_id",
+          "paypal_order_id"
+         ],
+         "paypal_subscription_client": [],
+         "paypal_quote": [
+          "variant_id",
+          "domain",
+          "shipping_address_id",
+          "total",
+          "guarantee"
+         ],
+         "paypal_subscribe": [
+          "variant_id",
+          "domain",
+          "shipping_address_id",
+          "billing_address_id",
+          "invoice",
+          "custom_id",
+          "approve_url",
+          "plan",
+          "tax",
+          "price"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "create": "invoice_id, amount (USD, e.g. \"19.99\"), method CARD, PAYPAL, CASH or OTHER. Customer: CARD or PAYPAL, recorded PENDING (payment provider not connected yet). Staff: records a COMPLETED payment by default, or status PENDING; optional provider_ref.",
+     "update": "Staff. payment_id, status COMPLETED, FAILED or REFUNDED; optional provider_ref.",
+     "list": "Customer (own) or staff. invoice_id.",
+     "paypal_start": "Customer. invoice_id. One-time Orders v2. Answers 501 until store.json paypal.enabled and the store's paypal_enabled flag are both on.",
+     "paypal_capture": "Customer. invoice_id, paypal_order_id. Same switch as paypal_start.",
+     "paypal_subscription_client": "Public once PayPal is on. Returns the public client id (never the secret) for the JS SDK (vault=true&intent=subscription).",
+     "paypal_quote": "Customer (site owner). Same inputs as paypal_subscribe (variant_id, domain, shipping_address_id). Price, Hawaii GET and total exactly as paypal_subscribe will charge, plus whether the 30-day money-back guarantee applies. Nothing is saved and PayPal is not called.",
+     "paypal_subscribe": "Customer (site owner). variant_id, domain (the covered site), shipping_address_id (Hawaii GET is computed from this address). Optional billing_address_id. Creates a PENDING invoice (qty 1) and a PayPal subscription with custom_id set to the invoice and site. Returns approve_url. If the plan has no tax, Hawaii GET is added as a per-subscription plan price override."
+    }
+   }
+  },
+  "/store/entitlement/": {
+   "post": {
+    "operationId": "StoreEntitlement",
+    "summary": "/store/entitlement/: list, status, grant, revoke, cancel, cancel_mine, cancel_preview, mine, features, my_sites",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list",
+           "status",
+           "grant",
+           "revoke",
+           "cancel",
+           "cancel_mine",
+           "cancel_preview",
+           "mine",
+           "features",
+           "my_sites"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "active": {
+          "type": "string",
+          "description": "Used by: my_sites. See the action description."
+         },
+         "add": {
+          "type": "string",
+          "description": "Used by: status, cancel, features. See the action description."
+         },
+         "allowed": {
+          "type": "string",
+          "description": "Used by: grant, features. See the action description."
+         },
+         "already": {
+          "type": "string",
+          "description": "Used by: cancel. See the action description."
+         },
+         "banner": {
+          "type": "string",
+          "description": "Used by: status, revoke. See the action description."
+         },
+         "cart": {
+          "type": "string",
+          "description": "Used by: features. See the action description."
+         },
+         "customer": {
+          "type": "string",
+          "description": "Used by: cancel_mine. See the action description."
+         },
+         "date": {
+          "type": "string",
+          "description": "Used by: grant. See the action description."
+         },
+         "days": {
+          "type": "string",
+          "description": "Used by: cancel_mine. See the action description."
+         },
+         "domain": {
+          "type": "string",
+          "description": "Used by: list, status, grant, cancel, cancel_mine, cancel_preview, mine. See the action description."
+         },
+         "email": {
+          "type": "string",
+          "description": "Used by: my_sites. See the action description."
+         },
+         "entitlement": {
+          "type": "string",
+          "description": "Used by: list, status, grant, cancel, cancel_mine. See the action description."
+         },
+         "entitlement_id": {
+          "type": "string",
+          "description": "Used by: revoke. See the action description."
+         },
+         "gate": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "grace": {
+          "type": "string",
+          "description": "Used by: cancel, cancel_mine, features. See the action description."
+         },
+         "guarantee": {
+          "type": "string",
+          "description": "Used by: cancel, cancel_mine. See the action description."
+         },
+         "hidden": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "invoice": {
+          "type": "string",
+          "description": "Used by: cancel_mine. See the action description."
+         },
+         "link": {
+          "type": "string",
+          "description": "Used by: features. See the action description."
+         },
+         "months": {
+          "type": "string",
+          "description": "Used by: grant. See the action description."
+         },
+         "no_banner": {
+          "type": "string",
+          "description": "Used by: list, status, grant, cancel_mine. See the action description."
+         },
+         "note": {
+          "type": "string",
+          "description": "Used by: grant. See the action description."
+         },
+         "now": {
+          "type": "string",
+          "description": "Used by: status, revoke, cancel, cancel_mine, my_sites. See the action description."
+         },
+         "paid": {
+          "type": "string",
+          "description": "Used by: grant, cancel, cancel_mine. See the action description."
+         },
+         "paid_through": {
+          "type": "string",
+          "description": "Used by: cancel_mine. See the action description."
+         },
+         "payment": {
+          "type": "string",
+          "description": "Used by: cancel_mine, cancel_preview. See the action description."
+         },
+         "period": {
+          "type": "string",
+          "description": "Used by: grant, cancel. See the action description."
+         },
+         "price": {
+          "type": "string",
+          "description": "Used by: features. See the action description."
+         },
+         "product": {
+          "type": "string",
+          "description": "Used by: cancel_mine. See the action description."
+         },
+         "refunded": {
+          "type": "string",
+          "description": "Used by: cancel_mine. See the action description."
+         },
+         "seller": {
+          "type": "string",
+          "description": "Used by: features. See the action description."
+         },
+         "sites": {
+          "type": "string",
+          "description": "Used by: my_sites. See the action description."
+         },
+         "state": {
+          "type": "string",
+          "description": "Used by: features. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: list, status, grant, cancel_mine, features. See the action description."
+         },
+         "style": {
+          "type": "string",
+          "description": "Used by: grant. See the action description."
+         },
+         "type": {
+          "type": "string",
+          "description": "Used by: cancel. See the action description."
+         },
+         "years": {
+          "type": "string",
+          "description": "Used by: grant. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "store",
+          "domain",
+          "entitlement",
+          "no_banner"
+         ],
+         "status": [
+          "domain",
+          "entitlement",
+          "no_banner",
+          "banner",
+          "now",
+          "hidden",
+          "store",
+          "add",
+          "gate"
+         ],
+         "grant": [
+          "domain",
+          "entitlement",
+          "no_banner",
+          "store",
+          "months",
+          "years",
+          "paid",
+          "style",
+          "period",
+          "date",
+          "note",
+          "allowed"
+         ],
+         "revoke": [
+          "entitlement_id",
+          "now",
+          "banner"
+         ],
+         "cancel": [
+          "domain",
+          "entitlement",
+          "add",
+          "type",
+          "period",
+          "already",
+          "paid",
+          "grace",
+          "now",
+          "guarantee"
+         ],
+         "cancel_mine": [
+          "domain",
+          "entitlement",
+          "no_banner",
+          "store",
+          "guarantee",
+          "days",
+          "payment",
+          "product",
+          "paid",
+          "now",
+          "refunded",
+          "paid_through",
+          "grace",
+          "customer",
+          "invoice"
+         ],
+         "cancel_preview": [
+          "domain",
+          "payment"
+         ],
+         "mine": [
+          "domain"
+         ],
+         "features": [
+          "add",
+          "store",
+          "cart",
+          "allowed",
+          "state",
+          "seller",
+          "grace",
+          "price",
+          "link"
+         ],
+         "my_sites": [
+          "sites",
+          "email",
+          "active",
+          "now"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ). Optional domain, status (ACTIVE, CANCELLED, REVOKED), entitlement (no_banner, store or watermark; default no_banner).",
+     "status": "Staff. domain; optional entitlement (default no_banner). no_banner: whether the site shows the DW banner now, and until when it is hidden. store / watermark: the add-on gate for that site's brand.",
+     "grant": "Staff (STORE CREATE). domain; optional entitlement (no_banner, store or watermark; default no_banner), months or years (a paid-style period starting at the end of the current one), otherwise no end date; note. Free grants are allowed.",
+     "revoke": "Staff (STORE UPDATE). entitlement_id. Ends it now: the banner comes back on the next request.",
+     "cancel": "Staff (STORE UPDATE). domain; optional entitlement (only that add-on; default every type). No renewal: the site keeps No Banner (and any add-on) until the end of the period already paid (no grace), then it ends. No-end grants end now. Also cancels a linked PayPal subscription when there is one. Never refunds: the 30-day money-back guarantee runs only on the owner's cancel_mine or a cancel made in PayPal.",
+     "cancel_mine": "Customer (site owner). domain; optional entitlement (no_banner, store or watermark: cancel just that one; default every subscription on the site). Cancels every subscription on a site you own and its PayPal subscription. 30-day money-back guarantee: within 30 days of the first payment ever made for that product (by you or for that site, once only) every grant the subscription paid for ends now and everything paid under it is refunded through PayPal (Hawaii GET included). After 30 days the grant runs to paid_through with no extra grace and nothing is refunded. Refunds are made only through the platform the customer paid with (PayPal): a temporary PayPal error is retried automatically (3 tries, same PayPal-Request-Id); if PayPal still cannot refund, no refund is given (no manual refund), the cancel and revoke stand, the invoice becomes REFUND_FAILED and an information-only alert is sent.",
+     "cancel_preview": "Customer (site owner). domain. What cancel_mine would do: each subscription, its first payment, whether the money-back window is open and when it ends.",
+     "mine": "Customer (site owner). domain. Your No Banner grants and subscription status for that site.",
+     "features": "Staff (any brand). Paid add-ons for your brand (store = Shopping cart, watermark = Watermarks): allowed, state (seller, subscribed, not_enforced, grace, required), price and a prefilled subscribe link.",
+     "my_sites": "Customer. DW Alliance sites you own (your sign-in email is a SUPER_ADMIN email of the site), with what each has active now. Site names only."
+    }
+   }
+  },
+  "/store/banner/": {
+   "post": {
+    "operationId": "StoreBanner",
+    "summary": "/store/banner/: read, update_global, update_brand",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "read",
+           "update_global",
+           "update_brand"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "app_setting": {
+          "type": "string",
+          "description": "Used by: update_global. See the action description."
+         },
+         "banner": {
+          "type": "string",
+          "description": "Used by: read, update_global, update_brand. See the action description."
+         },
+         "banner_default": {
+          "type": "string",
+          "description": "Used by: read, update_global. See the action description."
+         },
+         "banner_mode": {
+          "type": "string",
+          "description": "Used by: read, update_brand. See the action description."
+         },
+         "banner_style": {
+          "type": "string",
+          "description": "Used by: read, update_global, update_brand. See the action description."
+         },
+         "code": {
+          "type": "string",
+          "description": "Used by: update_brand. See the action description."
+         },
+         "domain": {
+          "type": "string",
+          "description": "Used by: update_brand. See the action description."
+         },
+         "free": {
+          "type": "string",
+          "description": "Used by: update_global. See the action description."
+         },
+         "global": {
+          "type": "string",
+          "description": "Used by: update_global. See the action description."
+         },
+         "seller": {
+          "type": "string",
+          "description": "Used by: update_brand. See the action description."
+         },
+         "sites": {
+          "type": "string",
+          "description": "Used by: update_brand. See the action description."
+         },
+         "source": {
+          "type": "string",
+          "description": "Used by: update_global. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: read. See the action description."
+         },
+         "watermark_default": {
+          "type": "string",
+          "description": "Used by: update_global. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "read": [
+          "store",
+          "banner_default",
+          "banner_style",
+          "banner_mode",
+          "banner"
+         ],
+         "update_global": [
+          "banner_default",
+          "banner_style",
+          "watermark_default",
+          "global",
+          "app_setting",
+          "source",
+          "banner",
+          "free"
+         ],
+         "update_brand": [
+          "code",
+          "domain",
+          "banner_mode",
+          "banner_style",
+          "seller",
+          "sites",
+          "banner"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "read": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ). Global banner_default / banner_style and each brand's banner_mode / banner_style, plus whether the site currently shows the banner.",
+     "update_global": "Staff (SUPER_ADMIN or STORE UPDATE). banner_default on|off; optional banner_style A, B or C; optional watermark_default on|off (owner-mark global default, refs #51). Written to app_setting (history in app_setting_history). After banner_default is first written, the DB is the tenant source of truth for the HTML banner. watermark_default is independent: it does not hide the DW promo mark on a free site.",
+     "update_brand": "Staff (SUPER_ADMIN or STORE UPDATE). brand (the brand code) or domain, plus banner_mode default|on|off and/or banner_style default|A|B|C. Written to brand (history in brand_history). DW Alliance LLC seller brand cannot be turned on (those sites never show the banner)."
+    }
+   }
+  },
+  "/store/paypal_webhook/": {
+   "post": {
+    "operationId": "StorePaypalWebhook",
+    "summary": "/store/paypal_webhook/: notify",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "notify"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "brand_entitlement": {
+          "type": "string",
+          "description": "Used by: notify. See the action description."
+         },
+         "sale": {
+          "type": "string",
+          "description": "Used by: notify. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "notify": [
+          "sale",
+          "brand_entitlement"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "notify": "PayPal only. Every event is verified with /v1/notifications/verify-webhook-signature. Unverified events are rejected. Idempotent by event id. Maps billing and sale events onto brand_entitlement."
+    }
+   }
+  },
+  "/store/subscription_return/": {
+   "post": {
+    "operationId": "StoreSubscriptionReturn",
+    "summary": "/store/subscription_return/: status",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "status"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "active": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "customer": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "invoice_id": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "paypal_subscription_id": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "state": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         },
+         "subscription_return": {
+          "type": "string",
+          "description": "Used by: status. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "status": [
+          "customer",
+          "invoice_id",
+          "paypal_subscription_id",
+          "active",
+          "state",
+          "store",
+          "subscription_return"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "status": "Public or customer. invoice_id or paypal_subscription_id. Pending or active state after the buyer returns from PayPal. GET /store/subscription_return/ also renders a short status page."
+    }
+   }
+  },
+  "/store/inventory/": {
+   "post": {
+    "operationId": "StoreInventory",
+    "summary": "/store/inventory/: receive, adjust, stock, rebuild",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "receive",
+           "adjust",
+           "stock",
+           "rebuild"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "adjustment": {
+          "type": "string",
+          "description": "Used by: adjust. See the action description."
+         },
+         "available": {
+          "type": "string",
+          "description": "Used by: stock. See the action description."
+         },
+         "bin": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: receive, adjust, stock, rebuild. See the action description."
+         },
+         "counted": {
+          "type": "string",
+          "description": "Used by: adjust. See the action description."
+         },
+         "fixed": {
+          "type": "string",
+          "description": "Used by: rebuild. See the action description."
+         },
+         "location_id": {
+          "type": "string",
+          "description": "Used by: receive, adjust. See the action description."
+         },
+         "lot_id": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "notes": {
+          "type": "string",
+          "description": "Used by: receive, adjust. See the action description."
+         },
+         "on_hand": {
+          "type": "string",
+          "description": "Used by: stock. See the action description."
+         },
+         "product": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: receive, adjust, stock. See the action description."
+         },
+         "quantity": {
+          "type": "integer",
+          "description": "Used by: receive, adjust. See the action description."
+         },
+         "receipt": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "reference_id": {
+          "type": "string",
+          "description": "Used by: receive, adjust. See the action description."
+         },
+         "reference_type": {
+          "type": "string",
+          "description": "Used by: receive, adjust. See the action description."
+         },
+         "reserved": {
+          "type": "string",
+          "description": "Used by: stock. See the action description."
+         },
+         "serial": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "unit_cost": {
+          "type": "string",
+          "description": "Used by: receive. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: receive, adjust, stock. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "receive": [
+          "store",
+          "variant_id",
+          "product_id",
+          "quantity",
+          "location_id",
+          "company_id",
+          "product",
+          "unit_cost",
+          "reference_type",
+          "reference_id",
+          "notes",
+          "lot_id",
+          "serial",
+          "bin",
+          "receipt"
+         ],
+         "adjust": [
+          "variant_id",
+          "product_id",
+          "quantity",
+          "counted",
+          "location_id",
+          "company_id",
+          "notes",
+          "reference_type",
+          "reference_id",
+          "adjustment"
+         ],
+         "stock": [
+          "variant_id",
+          "product_id",
+          "company_id",
+          "on_hand",
+          "reserved",
+          "available"
+         ],
+         "rebuild": [
+          "company_id",
+          "fixed"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "receive": "Staff (STORE UPDATE for the store). variant_id or product_id (default variant), quantity (1+); optional location_id (default: the store's default location; company_id picks the store when the product has several), unit_cost (USD, e.g. \"4.25\"), reference_type, reference_id, notes, lot_id, serial, bin. Inserts a receipt movement.",
+     "adjust": "Staff (STORE UPDATE). variant_id or product_id, and either quantity (signed, not 0: -2 takes two off) or counted (what is physically there; the difference is recorded). Optional location_id/company_id, notes, reference_type, reference_id. Inserts an adjustment movement; never overwrites a quantity. Refused if it would take a location below 0.",
+     "stock": "Staff (STORE READ). variant_id or product_id; optional company_id. Per location: on_hand, reserved, available (on_hand - reserved), plus totals.",
+     "rebuild": "Staff (STORE UPDATE brand-wide, or for company_id). Recomputes inventory_balance from inventory_movement and reports any differences it fixed."
+    }
+   }
+  },
+  "/store/inventory/movements/": {
+   "post": {
+    "operationId": "StoreInventoryMovements",
+    "summary": "/store/inventory/movements/: list",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "limit": {
+          "type": "integer",
+          "description": "Used by: list. See the action description."
+         },
+         "location_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "movement_type": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "offset": {
+          "type": "integer",
+          "description": "Used by: list. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "reference_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "reference_type": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "company_id",
+          "variant_id",
+          "product_id",
+          "location_id",
+          "movement_type",
+          "reference_type",
+          "reference_id",
+          "limit",
+          "offset"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Staff (STORE READ). company_id (required unless you have brand-wide rights); optional variant_id, product_id, location_id, movement_type, reference_type, reference_id, limit (1-500, default 100), offset. Newest first."
+    }
+   }
+  },
+  "/store/inventory/balances/": {
+   "post": {
+    "operationId": "StoreInventoryBalances",
+    "summary": "/store/inventory/balances/: list",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "available": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "location_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "on_hand": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "product": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "reserved": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "company_id",
+          "location_id",
+          "product_id",
+          "on_hand",
+          "reserved",
+          "available",
+          "product"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Staff (STORE READ). company_id (required unless brand-wide); optional location_id, product_id. The cached on_hand / reserved / available per product, variant and location."
+    }
+   }
+  },
+  "/store/inventory/locations/": {
+   "post": {
+    "operationId": "StoreInventoryLocations",
+    "summary": "/store/inventory/locations/: list, create, update",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list",
+           "create",
+           "update"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "company_id": {
+          "type": "string",
+          "description": "Used by: list, create. See the action description."
+         },
+         "include_inactive": {
+          "type": "boolean",
+          "description": "Used by: list. See the action description."
+         },
+         "is_active": {
+          "type": "boolean",
+          "description": "Used by: update. See the action description."
+         },
+         "is_default": {
+          "type": "boolean",
+          "description": "Used by: create, update. See the action description."
+         },
+         "location_id": {
+          "type": "string",
+          "description": "Used by: update. See the action description."
+         },
+         "name": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "other": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: list, create. See the action description."
+         },
+         "supplier": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "type": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "virtual": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "warehouse": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "list": [
+          "company_id",
+          "include_inactive",
+          "store"
+         ],
+         "create": [
+          "company_id",
+          "name",
+          "type",
+          "store",
+          "warehouse",
+          "supplier",
+          "virtual",
+          "other",
+          "is_default"
+         ],
+         "update": [
+          "location_id",
+          "name",
+          "type",
+          "is_active",
+          "is_default"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "list": "Staff (STORE READ). company_id; optional include_inactive (true). A store gets a default location \"Main\" the first time one is needed.",
+     "create": "Staff (STORE CREATE). company_id, name; optional type (store, warehouse, supplier, virtual, other; default store), is_default (true makes it the default).",
+     "update": "Staff (STORE UPDATE). location_id plus name, type, is_active or is_default. The default location cannot be deactivated (make another one the default first)."
+    }
+   }
+  },
+  "/store/shipment/": {
+   "post": {
+    "operationId": "StoreShipment",
+    "summary": "/store/shipment/: create, update, delete, read, list",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "update",
+           "delete",
+           "read",
+           "list"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "carrier": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "invoice_id": {
+          "type": "string",
+          "description": "Used by: create, list. See the action description."
+         },
+         "invoice_product_id": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "items": {
+          "type": "array",
+          "description": "Used by: create. See the action description."
+         },
+         "order": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "quantity": {
+          "type": "integer",
+          "description": "Used by: create. See the action description."
+         },
+         "service": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "shipment_id": {
+          "type": "string",
+          "description": "Used by: update, delete, read. See the action description."
+         },
+         "shipments": {
+          "type": "string",
+          "description": "Used by: create. See the action description."
+         },
+         "shipping_cost": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "status": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "tracking_number": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         },
+         "tracking_url": {
+          "type": "string",
+          "description": "Used by: create, update. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "create": [
+          "invoice_id",
+          "items",
+          "invoice_product_id",
+          "quantity",
+          "carrier",
+          "service",
+          "tracking_number",
+          "tracking_url",
+          "shipping_cost",
+          "status",
+          "order",
+          "shipments"
+         ],
+         "update": [
+          "shipment_id",
+          "carrier",
+          "service",
+          "tracking_number",
+          "tracking_url",
+          "shipping_cost",
+          "status"
+         ],
+         "delete": [
+          "shipment_id"
+         ],
+         "read": [
+          "shipment_id"
+         ],
+         "list": [
+          "invoice_id"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "create": "Staff. invoice_id, items [{invoice_product_id, quantity}]; optional carrier, service, tracking_number, tracking_url, shipping_cost, status. Ships to the order's SHIPPING address copy. Several shipments per order are fine; quantities cannot exceed what was ordered.",
+     "update": "Staff. shipment_id plus carrier, service, tracking_number, tracking_url, shipping_cost or status (PENDING, LABEL_CREATED, SHIPPED, IN_TRANSIT, DELIVERED, RETURNED, CANCELLED).",
+     "delete": "Staff. shipment_id.",
+     "read": "Customer (own) or staff. shipment_id.",
+     "list": "Customer (own) or staff. invoice_id."
+    }
+   }
+  },
+  "/store/restock/": {
+   "post": {
+    "operationId": "storeRestock",
+    "summary": "/store/restock/: signup, settings_read, settings_update, variant_email_read, variant_email_update, list, history",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "signup",
+           "settings_read",
+           "settings_update",
+           "variant_email_read",
+           "variant_email_update",
+           "list",
+           "history"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Session id from the user's email (or the session cookie). Placeholder: SESSION_ID."
+         },
+         "brand": {
+          "type": "string",
+          "description": "Brand code (or as documented in the live help). Placeholder: BRANDCODE."
+         },
+         "body": {
+          "type": "string",
+          "description": "Used by: settings_read. See the action description."
+         },
+         "domain": {
+          "type": "string",
+          "description": "Used by: signup. See the action description."
+         },
+         "effective": {
+          "type": "string",
+          "description": "Used by: variant_email_read. See the action description."
+         },
+         "email": {
+          "type": "string",
+          "description": "Used by: signup. See the action description."
+         },
+         "handle": {
+          "type": "string",
+          "description": "Used by: signup. See the action description."
+         },
+         "notification_id": {
+          "type": "string",
+          "description": "Used by: history. See the action description."
+         },
+         "product_id": {
+          "type": "string",
+          "description": "Used by: list. See the action description."
+         },
+         "restock_body": {
+          "type": "string",
+          "description": "Used by: settings_update, variant_email_update. See the action description."
+         },
+         "restock_from": {
+          "type": "string",
+          "description": "Used by: settings_update, variant_email_update. See the action description."
+         },
+         "restock_subject": {
+          "type": "string",
+          "description": "Used by: settings_update, variant_email_update. See the action description."
+         },
+         "store": {
+          "type": "string",
+          "description": "Used by: signup. See the action description."
+         },
+         "variant_id": {
+          "type": "string",
+          "description": "Used by: signup, variant_email_read, variant_email_update, list, history. See the action description."
+         },
+         "website": {
+          "type": "string",
+          "description": "Used by: signup. See the action description."
+         }
+        },
+        "additionalProperties": true,
+        "description": "Fields are taken from the module's live help. Field lists per action are heuristic (TODO: confirm required/optional per action against code).",
+        "required": [
+         "action"
+        ],
+        "x-fields-by-action": {
+         "signup": [
+          "store",
+          "domain",
+          "email",
+          "variant_id",
+          "website",
+          "handle"
+         ],
+         "settings_read": [
+          "body"
+         ],
+         "settings_update": [
+          "restock_subject",
+          "restock_from",
+          "restock_body"
+         ],
+         "variant_email_read": [
+          "variant_id",
+          "effective"
+         ],
+         "variant_email_update": [
+          "variant_id",
+          "restock_subject",
+          "restock_from",
+          "restock_body"
+         ],
+         "list": [
+          "product_id",
+          "variant_id"
+         ],
+         "history": [
+          "notification_id",
+          "variant_id"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-actions": {
+     "signup": "Public, on the store domain. email, variant_id. Optional honeypot field \"website\". Returns a poll handle only.",
+     "settings_read": "Staff. Brand-level default subject, from and body.",
+     "settings_update": "Staff (STORE UPDATE). restock_subject, restock_from, restock_body (empty clears to the built-in default).",
+     "variant_email_read": "Staff. variant_id. The variant copy and the effective (resolved) copy.",
+     "variant_email_update": "Staff (STORE UPDATE). variant_id plus restock_subject, restock_from, restock_body (empty falls back to the brand default).",
+     "list": "Staff. Optional product_id or variant_id. Subscriber counts and rows for this brand (emails included for staff only).",
+     "history": "Staff. notification_id or variant_id. Event log."
+    }
+   },
+   "get": {
+    "operationId": "storeRestockGet",
+    "summary": "Restock confirm, poll and unsubscribe links (GET with token in query)",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Confirmation page or JSON {ok, validated}"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-live-help": {
+  "ok": true,
+  "path": "/store/",
+  "guide": "https://app.dwalliance.com/store/",
+  "what": "Store API. POST JSON with action to each path below.",
+  "paths": {
+   "/store/products/": {
+    "list": "Public. Optional company_id, category_id, limit (1-100), offset. Active products with price and default variant.",
+    "read": "Public. product_id or slug. Product with variants, descriptions, images, categories and claiming companies."
+   },
+   "/store/products/categories/": {
+    "list": "Public. Optional company_id. Categories of the store."
+   },
+   "/store/search/": {
+    "search": "Public. q (2+ characters). Active products whose name or description contains q."
+   },
+   "/store/product/": {
+    "create": "Staff. company_id, name, price; optional slug, active (default true), variant_name (default \"Default\"), variant_price, stock, description. Creates the product, its company claim and a default variant in one transaction. DW Alliance LLC store only: entitlements (\"no_banner\") plus variant_billing_interval (MONTH or YEAR) and variant_billing_interval_count.",
+    "update": "Staff. product_id plus name, slug, price, active or entitlements (\"no_banner\", or \"\" to clear; DW Alliance LLC store only).",
+    "delete": "Staff. product_id. Refused once the product is in a cart or an order (set active false instead).",
+    "claim": "Staff. product_id, company_id. Another company on the brand claims the product (product_company).",
+    "unclaim": "Staff. product_id, company_id. The last claim cannot be removed."
+   },
+   "/store/product/variants/": {
+    "list": "Public. product_id.",
+    "create": "Staff. product_id, name; optional price (blank = product price), stock (blank = not tracked), position, description (JSON object), billing_interval (NONE, MONTH, YEAR), billing_interval_count (1-12; MONTH/YEAR on the DW Alliance LLC store only) and paypal_plan_id (P-… sandbox/live plan id).",
+    "update": "Staff. variant_id plus fields, including paypal_plan_id (empty clears it).",
+    "delete": "Staff. variant_id. Not the last variant, and not once in a cart or an order."
+   },
+   "/store/product/description/": {
+    "create": "Staff. product_id, description; optional used_location (default \"main\"; one description per location).",
+    "update": "Staff. description_id plus description or used_location.",
+    "delete": "Staff. description_id."
+   },
+   "/store/product/categories/": {
+    "create": "Staff. company_id, name; optional parent_id (same company), position, description (JSON object).",
+    "update": "Staff. category_id plus name, parent_id, position, description.",
+    "delete": "Staff. category_id (no child categories). Removes its product links.",
+    "link": "Staff. category_id, product_id; optional variant_id (default: first variant), position. The product must be claimed by the category's company.",
+    "unlink": "Staff. product_category_id."
+   },
+   "/store/product/images/": {
+    "create": "Staff. id_type PRODUCT, PRODUCT_VARIANT or CATEGORY, associated_id, file_id (a /files file on the brand); optional position, description (JSON object).",
+    "update": "Staff. image_id plus file_id, position or description.",
+    "delete": "Staff. image_id."
+   },
+   "/store/cart/": {
+    "add": "Public or customer. variant_id, quantity (1-999); optional cart_id, notes, company_id. For an upgrade such as No Banner also target_domain (the site it is for, e.g. \"example.com\"; you must be a SUPER_ADMIN of that site; one site per cart line); quantity = billing periods (1-12). Without cart_id a new cart is made and its server-generated cart_id is returned. One line per variant: adding again raises the quantity.",
+    "update": "cart_id, variant_id (or item_id), quantity (0 removes the line).",
+    "remove": "cart_id, variant_id (or item_id).",
+    "read": "cart_id.",
+    "mine": "Customer. Carts of the signed-in customer.",
+    "delete": "cart_id. Not once it has been checked out."
+   },
+   "/store/checkout/": {
+    "quote": "Public or customer. cart_id plus shipping_address_id (signed-in customer) or state (estimate, e.g. \"HI\"). Subtotal, flat-rate shipping, Hawaii GET and total, computed exactly as checkout will. Nothing is saved.",
+    "checkout": "Customer. cart_id, shipping_address_id (one of your /address/ addresses); optional billing_address_id (default: the shipping address). Creates a PENDING invoice with invoice.cart_id set, order lines (product_id + variant_id + price), flat-rate shipping, Hawaii GET for HI shipping addresses, and one SHIPPING and one BILLING address copy. Tracked stock comes off now. No payment is taken: the store contacts the customer to arrange payment. Emails a confirmation to the customer and a copy to the store."
+   },
+   "/store/settings/": {
+    "read": "Staff. company_id. Effective store settings: defaults from store.json with this company's overrides.",
+    "update": "Staff (SUPER_ADMIN or STORE UPDATE). company_id plus any of shipping_flat, free_shipping_over, hi_get_rate (percent, e.g. \"4.712\"), tax_shipping (true/false), store_email, paypal_enabled (true/false; also requires store.json paypal.enabled). Send null to go back to the default."
+   },
+   "/store/invoice/": {
+    "read": "Customer (own) or staff. invoice_id. With lines, addresses, payments and shipments.",
+    "list": "Customer: own invoices. Staff: optional company_id, status.",
+    "update": "Staff. invoice_id plus tax, shipping (recomputes total) or status (PENDING, VOIDED, REFUNDED). PAID is set by payments."
+   },
+   "/store/invoice/payment/": {
+    "create": "invoice_id, amount (USD, e.g. \"19.99\"), method CARD, PAYPAL, CASH or OTHER. Customer: CARD or PAYPAL, recorded PENDING (payment provider not connected yet). Staff: records a COMPLETED payment by default, or status PENDING; optional provider_ref.",
+    "update": "Staff. payment_id, status COMPLETED, FAILED or REFUNDED; optional provider_ref.",
+    "list": "Customer (own) or staff. invoice_id.",
+    "paypal_start": "Customer. invoice_id. One-time Orders v2. Answers 501 until store.json paypal.enabled and the store's paypal_enabled flag are both on.",
+    "paypal_capture": "Customer. invoice_id, paypal_order_id. Same switch as paypal_start.",
+    "paypal_subscription_client": "Public once PayPal is on. Returns the public client id (never the secret) for the JS SDK (vault=true&intent=subscription).",
+    "paypal_quote": "Customer (site owner). Same inputs as paypal_subscribe (variant_id, domain, shipping_address_id). Price, Hawaii GET and total exactly as paypal_subscribe will charge, plus whether the 30-day money-back guarantee applies. Nothing is saved and PayPal is not called.",
+    "paypal_subscribe": "Customer (site owner). variant_id, domain (the covered site), shipping_address_id (Hawaii GET is computed from this address). Optional billing_address_id. Creates a PENDING invoice (qty 1) and a PayPal subscription with custom_id set to the invoice and site. Returns approve_url. If the plan has no tax, Hawaii GET is added as a per-subscription plan price override."
+   },
+   "/store/entitlement/": {
+    "list": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ). Optional domain, status (ACTIVE, CANCELLED, REVOKED), entitlement (no_banner, store or watermark; default no_banner).",
+    "status": "Staff. domain; optional entitlement (default no_banner). no_banner: whether the site shows the DW banner now, and until when it is hidden. store / watermark: the add-on gate for that site's brand.",
+    "grant": "Staff (STORE CREATE). domain; optional entitlement (no_banner, store or watermark; default no_banner), months or years (a paid-style period starting at the end of the current one), otherwise no end date; note. Free grants are allowed.",
+    "revoke": "Staff (STORE UPDATE). entitlement_id. Ends it now: the banner comes back on the next request.",
+    "cancel": "Staff (STORE UPDATE). domain; optional entitlement (only that add-on; default every type). No renewal: the site keeps No Banner (and any add-on) until the end of the period already paid (no grace), then it ends. No-end grants end now. Also cancels a linked PayPal subscription when there is one. Never refunds: the 30-day money-back guarantee runs only on the owner's cancel_mine or a cancel made in PayPal.",
+    "cancel_mine": "Customer (site owner). domain; optional entitlement (no_banner, store or watermark: cancel just that one; default every subscription on the site). Cancels every subscription on a site you own and its PayPal subscription. 30-day money-back guarantee: within 30 days of the first payment ever made for that product (by you or for that site, once only) every grant the subscription paid for ends now and everything paid under it is refunded through PayPal (Hawaii GET included). After 30 days the grant runs to paid_through with no extra grace and nothing is refunded. Refunds are made only through the platform the customer paid with (PayPal): a temporary PayPal error is retried automatically (3 tries, same PayPal-Request-Id); if PayPal still cannot refund, no refund is given (no manual refund), the cancel and revoke stand, the invoice becomes REFUND_FAILED and an information-only alert is sent.",
+    "cancel_preview": "Customer (site owner). domain. What cancel_mine would do: each subscription, its first payment, whether the money-back window is open and when it ends.",
+    "mine": "Customer (site owner). domain. Your No Banner grants and subscription status for that site.",
+    "features": "Staff (any brand). Paid add-ons for your brand (store = Shopping cart, watermark = Watermarks): allowed, state (seller, subscribed, not_enforced, grace, required), price and a prefilled subscribe link.",
+    "my_sites": "Customer. DW Alliance sites you own (your sign-in email is a SUPER_ADMIN email of the site), with what each has active now. Site names only."
+   },
+   "/store/banner/": {
+    "read": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ). Global banner_default / banner_style and each brand's banner_mode / banner_style, plus whether the site currently shows the banner.",
+    "update_global": "Staff (SUPER_ADMIN or STORE UPDATE). banner_default on|off; optional banner_style A, B or C; optional watermark_default on|off (owner-mark global default, refs #51). Written to app_setting (history in app_setting_history). After banner_default is first written, the DB is the tenant source of truth for the HTML banner. watermark_default is independent: it does not hide the DW promo mark on a free site.",
+    "update_brand": "Staff (SUPER_ADMIN or STORE UPDATE). brand (the brand code) or domain, plus banner_mode default|on|off and/or banner_style default|A|B|C. Written to brand (history in brand_history). DW Alliance LLC seller brand cannot be turned on (those sites never show the banner)."
+   },
+   "/store/paypal_webhook/": {
+    "notify": "PayPal only. Every event is verified with /v1/notifications/verify-webhook-signature. Unverified events are rejected. Idempotent by event id. Maps billing and sale events onto brand_entitlement."
+   },
+   "/store/subscription_return/": {
+    "status": "Public or customer. invoice_id or paypal_subscription_id. Pending or active state after the buyer returns from PayPal. GET /store/subscription_return/ also renders a short status page."
+   },
+   "/store/inventory/": {
+    "receive": "Staff (STORE UPDATE for the store). variant_id or product_id (default variant), quantity (1+); optional location_id (default: the store's default location; company_id picks the store when the product has several), unit_cost (USD, e.g. \"4.25\"), reference_type, reference_id, notes, lot_id, serial, bin. Inserts a receipt movement.",
+    "adjust": "Staff (STORE UPDATE). variant_id or product_id, and either quantity (signed, not 0: -2 takes two off) or counted (what is physically there; the difference is recorded). Optional location_id/company_id, notes, reference_type, reference_id. Inserts an adjustment movement; never overwrites a quantity. Refused if it would take a location below 0.",
+    "stock": "Staff (STORE READ). variant_id or product_id; optional company_id. Per location: on_hand, reserved, available (on_hand - reserved), plus totals.",
+    "rebuild": "Staff (STORE UPDATE brand-wide, or for company_id). Recomputes inventory_balance from inventory_movement and reports any differences it fixed."
+   },
+   "/store/inventory/movements/": {
+    "list": "Staff (STORE READ). company_id (required unless you have brand-wide rights); optional variant_id, product_id, location_id, movement_type, reference_type, reference_id, limit (1-500, default 100), offset. Newest first."
+   },
+   "/store/inventory/balances/": {
+    "list": "Staff (STORE READ). company_id (required unless brand-wide); optional location_id, product_id. The cached on_hand / reserved / available per product, variant and location."
+   },
+   "/store/inventory/locations/": {
+    "list": "Staff (STORE READ). company_id; optional include_inactive (true). A store gets a default location \"Main\" the first time one is needed.",
+    "create": "Staff (STORE CREATE). company_id, name; optional type (store, warehouse, supplier, virtual, other; default store), is_default (true makes it the default).",
+    "update": "Staff (STORE UPDATE). location_id plus name, type, is_active or is_default. The default location cannot be deactivated (make another one the default first)."
+   },
+   "/store/shipment/": {
+    "create": "Staff. invoice_id, items [{invoice_product_id, quantity}]; optional carrier, service, tracking_number, tracking_url, shipping_cost, status. Ships to the order's SHIPPING address copy. Several shipments per order are fine; quantities cannot exceed what was ordered.",
+    "update": "Staff. shipment_id plus carrier, service, tracking_number, tracking_url, shipping_cost or status (PENDING, LABEL_CREATED, SHIPPED, IN_TRANSIT, DELIVERED, RETURNED, CANCELLED).",
+    "delete": "Staff. shipment_id.",
+    "read": "Customer (own) or staff. shipment_id.",
+    "list": "Customer (own) or staff. invoice_id."
+   }
+  }
+ },
+ "x-live-help-restock": {
+  "ok": true,
+  "path": "/store/restock/",
+  "what": "Restock notifications. Visitors POST action=signup. Confirm, poll and unsubscribe are GET (and one-click POST) with unguessable tokens in the query.",
+  "actions": {
+   "signup": "Public, on the store domain. email, variant_id. Optional honeypot field \"website\". Returns a poll handle only.",
+   "settings_read": "Staff. Brand-level default subject, from and body.",
+   "settings_update": "Staff (STORE UPDATE). restock_subject, restock_from, restock_body (empty clears to the built-in default).",
+   "variant_email_read": "Staff. variant_id. The variant copy and the effective (resolved) copy.",
+   "variant_email_update": "Staff (STORE UPDATE). variant_id plus restock_subject, restock_from, restock_body (empty falls back to the brand default).",
+   "list": "Staff. Optional product_id or variant_id. Subscriber counts and rows for this brand (emails included for staff only).",
+   "history": "Staff. notification_id or variant_id. Event log."
+  },
+  "get": {
+   "?confirm=TOKEN": "Sets validated=YES and shows a short page.",
+   "?h=POLL_TOKEN": "JSON {ok, validated}. Unknown handles look the same as not-yet-validated.",
+   "?unsubscribe=TOKEN": "Sets unsubscribed=YES, reason=clicked. Also accepts POST List-Unsubscribe=One-Click."
+  }
+ },
+ "x-todo": [
+  "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+ ]
+}

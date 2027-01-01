@@ -229,6 +229,10 @@ class Dw
         if ($id === '' && isset($_COOKIE['session'])) {
             $id = trim((string)$_COOKIE['session']);
         }
+        if ($id === '' && (isset($_SERVER['HTTP_AUTHORIZATION']) || isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']))) {
+            require_once '/var/www/html/lib/DwOAuth.php';
+            return DwOAuth::apiSession();
+        }
         if ($id === '' || !preg_match('/^[0-9a-f]{50}$/', $id)) {
             return null;
         }

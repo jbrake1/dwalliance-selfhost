@@ -53,10 +53,10 @@ function help(): void
         'actions' => [
             'create_person' => 'first_name, last_name. Writes a person on the session brand.',
             'update_person' => 'person_id, first_name, last_name.',
-            'delete_person' => 'person_id. Also removes that person relation rows on this brand.',
+            'delete_person' => 'person_id. Also removes that person relation rows and /crm_details/ rows (phones, emails, websites, titles, categories, ratings, external IDs) on this brand, each archived to history. Returns crm_details_deleted.',
             'create_company' => 'name. Writes a company on the session brand.',
             'update_company' => 'company_id, name.',
-            'delete_company' => 'company_id. Also removes relation rows for that company on this brand.',
+            'delete_company' => 'company_id. Also removes relation rows and /crm_details/ rows for that company on this brand, each archived to history. Returns crm_details_deleted.',
         ],
         'note' => 'Relationship CRUD is /relation, not /crm.',
         'examples' => [
@@ -81,6 +81,26 @@ function need(array $sent, string $key): string
         fail($sent, $key . ' is longer than 50 characters');
     }
     return $v;
+}
+
+// CRM contact details (refs #122): delete_person and delete_company also remove that owner's /crm_details/
+// rows on this brand. Each row is archived to <table>_history as DELETE (Dw::history, same columns
+// /crm_details/ uses) inside the caller's transaction. Returns the number of rows removed.
+const CRM_DETAIL_TABLES = ['crm_phone', 'crm_email', 'crm_website', 'crm_title', 'crm_category', 'crm_rating', 'crm_external_id'];
+
+function deleteCrmDetails(PDO $db, string $ownerType, string $ownerId, string $brand): int
+{
+    $n = 0;
+    foreach (CRM_DETAIL_TABLES as $t) {
+        $q = $db->prepare("SELECT id FROM $t WHERE brand = ? AND owner_type = ? AND owner_id = ? FOR UPDATE");
+        $q->execute([$brand, $ownerType, $ownerId]);
+        foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $rid) {
+            Dw::history($db, $t, (string)$rid, 'DELETE');
+            $n++;
+        }
+        $db->prepare("DELETE FROM $t WHERE brand = ? AND owner_type = ? AND owner_id = ?")->execute([$brand, $ownerType, $ownerId]);
+    }
+    return $n;
 }
 
 function archiveRelations(PDO $db, string $whereSql, array $vals, string $action): void
@@ -111,7 +131,7 @@ try {
 if ($session === null) {
     fail($sent, 'a valid session is required', 401);
 }
-$brand = need($sent, 'brand');
+$brand = isset($session['oauth_grant']) && !isset($sent['brand']) ? (string)$session['brand'] : need($sent, 'brand');
 if ($brand !== (string)$session['brand']) {
     fail($sent, 'brand does not match this session', 403);
 }
@@ -163,10 +183,11 @@ try {
         }
         archiveRelations($db, 'person_id = ? AND brand = ?', [$id, $brand], 'DELETE');
         $db->prepare('DELETE FROM relation WHERE person_id = ? AND brand = ?')->execute([$id, $brand]);
+        $details = deleteCrmDetails($db, 'PRSN', $id, $brand);
         Dw::history($db, 'person', $id, 'DELETE');
         $db->prepare('DELETE FROM person WHERE id = ? AND brand = ?')->execute([$id, $brand]);
         $db->commit();
-        Dw::jsonOut(200, ['ok' => true, 'person_id' => $id]);
+        Dw::jsonOut(200, ['ok' => true, 'person_id' => $id, 'crm_details_deleted' => $details]);
         exit;
     }
 
@@ -208,10 +229,11 @@ try {
     }
     archiveRelations($db, 'company = ? AND brand = ?', [$id, $brand], 'DELETE');
     $db->prepare('DELETE FROM relation WHERE company = ? AND brand = ?')->execute([$id, $brand]);
+    $details = deleteCrmDetails($db, 'CMPNY', $id, $brand);
     Dw::history($db, 'company', $id, 'DELETE');
     $db->prepare('DELETE FROM company WHERE id = ? AND brand = ?')->execute([$id, $brand]);
     $db->commit();
-    Dw::jsonOut(200, ['ok' => true, 'company_id' => $id]);
+    Dw::jsonOut(200, ['ok' => true, 'company_id' => $id, 'crm_details_deleted' => $details]);
 } catch (Throwable $e) {
     if (isset($db) && $db instanceof PDO && $db->inTransaction()) {
         $db->rollBack();

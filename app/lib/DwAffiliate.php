@@ -2660,7 +2660,7 @@ HTML;
             'allowed' => true,
             'can_add' => true,
             'state' => 'allowance',
-            'enforced' => false,
+            'enforced' => $cfg['enforce'],
             'grant_until' => null,
             'grace_ends' => null,
             'notice' => $pricing . '. ' . $usage . '.',
@@ -2687,6 +2687,12 @@ HTML;
         }
         if ($used < $limit) {
             $out['state'] = 'allowance';
+            return $out;
+        }
+        if (!$cfg['enforce']) {
+            // affiliate-gate.json enforce=false (refs #86): report the overage, but do not refuse the next affiliate.
+            $out['state'] = 'over_limit_not_enforced';
+            $out['notice'] = $pricing . '. ' . $usage . '. The free allowance is not enforced yet.';
             return $out;
         }
         // Past the free allowance, no subscription: do not lock existing affiliates.

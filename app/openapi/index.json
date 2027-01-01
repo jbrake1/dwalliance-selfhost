@@ -1,0 +1,445 @@
+{
+ "openapi_index": "DW Alliance API modules",
+ "description": "Machine-readable OpenAPI 3.1 specs for every public DW Alliance module. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "for_ai_assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "start_prompt": "Help me set up a new account and create a website using https://app.dwalliance.com. My email is changeme@example.com",
+ "modules": [
+  {
+   "module": "/account_setup/",
+   "summary": "Create a new DW Alliance account and brand with an emailed confirmation code.",
+   "spec": "account_setup.json",
+   "live_help": "https://app.dwalliance.com/account_setup/",
+   "paths": [
+    "/account_setup/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Help has no simple actions map; see x-live-help.",
+    "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/account_setup.json"
+  },
+  {
+   "module": "/session/",
+   "summary": "Start a session (session id emailed) and read the session's rights.",
+   "spec": "session.json",
+   "live_help": "https://app.dwalliance.com/session/",
+   "paths": [
+    "/session/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/session.json"
+  },
+  {
+   "module": "/files/",
+   "summary": "Upload, update, move, read and search website files; editor drafts, versions and publish.",
+   "spec": "files.json",
+   "live_help": "https://app.dwalliance.com/files/",
+   "paths": [
+    "/files/",
+    "/files/search",
+    "/files/read",
+    "/files/draft",
+    "/files/publish",
+    "/files/discard",
+    "/files/refresh_preview",
+    "/files/versions",
+    "/files/restore",
+    "/markup/requests/",
+    "/markup/request/",
+    "/affiliate/me/",
+    "/affiliate/me/join",
+    "/affiliate/me/send_link",
+    "/affiliate/me/referrals",
+    "/affiliate/me/commissions",
+    "/affiliate/me/channel_add",
+    "/affiliate/me/channel_update",
+    "/affiliate/me/channel_remove",
+    "/affiliate/staff/read",
+    "/affiliate/staff/default_rate",
+    "/affiliate/staff/program_settings",
+    "/affiliate/staff/override",
+    "/affiliate/staff/transfer_request",
+    "/affiliate/staff/transfer_requests",
+    "/affiliate/staff/transfer_approve",
+    "/affiliate/staff/transfer_reject",
+    "/affiliate/me/report",
+    "/affiliate/me/email_report",
+    "/affiliate/staff/report",
+    "/affiliate/staff/email_report"
+   ],
+   "source": "production openapi/files.json (live), plus core /files/ from live help",
+   "status_in_production": "live",
+   "todo": [],
+   "spec_url": "https://app.dwalliance.com/openapi/files.json",
+   "note": "Identical to the live production spec (unchanged)."
+  },
+  {
+   "module": "/domain/",
+   "summary": "Claim, list and release domain names.",
+   "spec": "domain.json",
+   "live_help": "https://app.dwalliance.com/domain/",
+   "paths": [
+    "/domain/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/domain.json"
+  },
+  {
+   "module": "/dns/",
+   "summary": "Manage DNS records on DW Alliance nameservers.",
+   "spec": "dns.json",
+   "live_help": "https://app.dwalliance.com/dns/",
+   "paths": [
+    "/dns/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/dns.json"
+  },
+  {
+   "module": "/crm/",
+   "summary": "Customer records: people and companies.",
+   "spec": "crm.json",
+   "live_help": "https://app.dwalliance.com/crm/",
+   "paths": [
+    "/crm/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/crm.json"
+  },
+  {
+   "module": "/crm_details/",
+   "summary": "Phones, emails, websites, titles, categories, ratings and external IDs for CRM contacts.",
+   "spec": "crm_details.json",
+   "live_help": "https://app.dwalliance.com/crm_details/",
+   "paths": [
+    "/crm_details/"
+   ],
+   "source": "production openapi/crm_details.json (live)",
+   "status_in_production": "live",
+   "todo": [],
+   "spec_url": "https://app.dwalliance.com/openapi/crm_details.json",
+   "note": "Identical to the live production spec (unchanged)."
+  },
+  {
+   "module": "/relation/",
+   "summary": "Links between CRM people and companies.",
+   "spec": "relation.json",
+   "live_help": "https://app.dwalliance.com/relation/",
+   "paths": [
+    "/relation/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/relation.json"
+  },
+  {
+   "module": "/notes/",
+   "summary": "Notes with optional GPS.",
+   "spec": "notes.json",
+   "live_help": "https://app.dwalliance.com/notes/",
+   "paths": [
+    "/notes/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/notes.json"
+  },
+  {
+   "module": "/note_files/",
+   "summary": "Attach files to notes.",
+   "spec": "note_files.json",
+   "live_help": "https://app.dwalliance.com/note_files/",
+   "paths": [
+    "/note_files/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/note_files.json"
+  },
+  {
+   "module": "/link_tree/",
+   "summary": "Redirects from old paths to new ones.",
+   "spec": "link_tree.json",
+   "live_help": "https://app.dwalliance.com/link_tree/",
+   "paths": [
+    "/link_tree/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/link_tree.json"
+  },
+  {
+   "module": "/email/",
+   "summary": "Email for your own domain, read as JSON.",
+   "spec": "email.json",
+   "live_help": "https://app.dwalliance.com/email/",
+   "paths": [
+    "/email/",
+    "/email/{domain}",
+    "/email/{domain}/{local}"
+   ],
+   "source": "PR #129 worktree openapi/email.json (not yet in production)",
+   "status_in_production": "not published",
+   "todo": [],
+   "spec_url": "https://app.dwalliance.com/openapi/email.json",
+   "note": "Identical to PR #129 openapi/email.json."
+  },
+  {
+   "module": "/email_relay/",
+   "summary": "Send CRM email through your own SMTP or REST email provider.",
+   "spec": "email_relay.json",
+   "live_help": "https://app.dwalliance.com/email_relay/",
+   "paths": [
+    "/email_relay/"
+   ],
+   "source": "production openapi/email_relay.json (live)",
+   "status_in_production": "live",
+   "todo": [],
+   "spec_url": "https://app.dwalliance.com/openapi/email_relay.json",
+   "note": "Identical to the live production spec (unchanged)."
+  },
+  {
+   "module": "/store/",
+   "summary": "Online store: catalog, cart, checkout, invoices, payments, inventory, shipments, restock.",
+   "spec": "store.json",
+   "live_help": "https://app.dwalliance.com/store/",
+   "paths": [
+    "/store/",
+    "/store/products/",
+    "/store/products/categories/",
+    "/store/search/",
+    "/store/product/",
+    "/store/product/variants/",
+    "/store/product/description/",
+    "/store/product/categories/",
+    "/store/product/images/",
+    "/store/cart/",
+    "/store/checkout/",
+    "/store/settings/",
+    "/store/invoice/",
+    "/store/invoice/payment/",
+    "/store/entitlement/",
+    "/store/banner/",
+    "/store/paypal_webhook/",
+    "/store/subscription_return/",
+    "/store/inventory/",
+    "/store/inventory/movements/",
+    "/store/inventory/balances/",
+    "/store/inventory/locations/",
+    "/store/shipment/",
+    "/store/restock/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/store.json"
+  },
+  {
+   "module": "/permissions/",
+   "summary": "List and grant or revoke rights on the brand.",
+   "spec": "permissions.json",
+   "live_help": "https://app.dwalliance.com/permissions/",
+   "paths": [
+    "/permissions/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/permissions.json"
+  },
+  {
+   "module": "/address/",
+   "summary": "Customer and staff addresses.",
+   "spec": "address.json",
+   "live_help": "https://app.dwalliance.com/address/",
+   "paths": [
+    "/address/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/address.json"
+  },
+  {
+   "module": "/customer_session/",
+   "summary": "Store customer sign-in with an emailed code.",
+   "spec": "customer_session.json",
+   "live_help": "https://app.dwalliance.com/customer_session/",
+   "paths": [
+    "/customer_session/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/customer_session.json"
+  },
+  {
+   "module": "/end_user_account_setup/",
+   "summary": "Store customer signup on the store's own domain.",
+   "spec": "end_user_account_setup.json",
+   "live_help": "https://app.dwalliance.com/end_user_account_setup/",
+   "paths": [
+    "/end_user_account_setup/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Called on the store's own domain, not app.dwalliance.com (from live help).",
+    "TODO: request field lists per action for this module come from its live help text and were not checked field by field against code; treat x-live-help as the source of truth. Response bodies are not schema-modelled."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/end_user_account_setup.json"
+  },
+  {
+   "module": "/employees/",
+   "summary": "Employees of the brand.",
+   "spec": "employees.json",
+   "live_help": "https://app.dwalliance.com/employees/",
+   "paths": [
+    "/employees/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/employees.json"
+  },
+  {
+   "module": "/teams/",
+   "summary": "Teams and team members.",
+   "spec": "teams.json",
+   "live_help": "https://app.dwalliance.com/teams/",
+   "paths": [
+    "/teams/",
+    "/teams/members/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/teams.json"
+  },
+  {
+   "module": "/tasks/",
+   "summary": "Tasks, assignees, materials, tools, photos and done links.",
+   "spec": "tasks.json",
+   "live_help": "https://app.dwalliance.com/tasks/",
+   "paths": [
+    "/tasks/",
+    "/tasks/done/",
+    "/tasks/assigned_to/",
+    "/tasks/materials/",
+    "/tasks/photo/",
+    "/tasks/tools/"
+   ],
+   "source": "live in production; no spec yet",
+   "status_in_production": "not published",
+   "todo": [
+    "Response bodies are not schema-modelled. TODO: add response schemas."
+   ],
+   "spec_url": "https://app.dwalliance.com/openapi/tasks.json"
+  },
+  {
+   "module": "/affiliate/",
+   "summary": "Affiliate program API.",
+   "spec": "affiliate.json",
+   "live_help": "https://app.dwalliance.com/affiliate/",
+   "paths": [
+    "/affiliate/me/",
+    "/affiliate/me/join",
+    "/affiliate/me/send_link",
+    "/affiliate/me/referrals",
+    "/affiliate/me/commissions",
+    "/affiliate/me/channel_add",
+    "/affiliate/me/channel_update",
+    "/affiliate/me/channel_remove",
+    "/affiliate/join/",
+    "/affiliate/staff/read",
+    "/affiliate/staff/default_rate",
+    "/affiliate/staff/program_settings",
+    "/affiliate/staff/override",
+    "/affiliate/staff/transfer_request",
+    "/affiliate/staff/transfer_requests",
+    "/affiliate/staff/transfer_approve",
+    "/affiliate/staff/transfer_reject",
+    "/affiliate/me/report",
+    "/affiliate/me/email_report",
+    "/affiliate/staff/report",
+    "/affiliate/staff/email_report",
+    "/affiliate/me/payout_details",
+    "/affiliate/me/balance",
+    "/affiliate/staff/trust_status",
+    "/affiliate/staff/trust_check",
+    "/affiliate/staff/trust_set",
+    "/affiliate/staff/trust_revoke",
+    "/affiliate/staff/payout_run",
+    "/affiliate/staff/payouts",
+    "/affiliate/staff/payout_sync"
+   ],
+   "source": "production openapi/affiliate.json (live)",
+   "status_in_production": "live",
+   "todo": [],
+   "spec_url": "https://app.dwalliance.com/openapi/affiliate.json",
+   "note": "Identical to the live production spec (unchanged)."
+  },
+  {
+   "module": "/newsletter/",
+   "summary": "Newsletter signup on the brand's own domain with double opt-in confirmation, spam-trap field, rate limiting and RFC 8058 one-click unsubscribe; staff list subscribers and send newsletters in batches through the brand's /email_relay/ account.",
+   "spec": "newsletter.json",
+   "live_help": "https://app.dwalliance.com/newsletter/",
+   "paths": [
+    "/newsletter/"
+   ],
+   "source": "production openapi/newsletter.json (live)",
+   "status_in_production": "live",
+   "todo": [],
+   "spec_url": "https://app.dwalliance.com/openapi/newsletter.json",
+   "use_case": "A happy guest who loved our Airbnb stay (Example Retreat) asked to be kept in touch and would like to come back again, so we set up a seasonal newsletter, sent 2 to 3 times per year at the end of a season, to thank everyone who has come to visit and share how things are going. Story: https://dwalliance.com/stories/newsletter-seasonal-guest-updates/"
+  }
+ ],
+ "not_included": {
+  "markup": "Suggest an edit / editor endpoints (browser and ChatGPT-editor OAuth flows). Partly described in files.json (/markup/requests/, /markup/request/). TODO: decide whether to publish a separate spec.",
+  "oauth": "ChatGPT editor OAuth (authorize, token, connections, revoke). TODO.",
+  "skill, docs": "Not JSON API modules (documentation or other content)."
+ },
+ "index_url": "https://app.dwalliance.com/openapi/index.json"
+}

@@ -231,6 +231,7 @@ final class DwPayPal
             'last_payment_time' => isset($last['time']) ? (string)$last['time'] : null,
             'last_payment_amount' => isset($amt['value']) ? (string)$amt['value'] : null,
             'last_payment_currency' => isset($amt['currency_code']) ? (string)$amt['currency_code'] : null,
+            'subscriber_email' => isset($j['subscriber']['email_address']) ? (string)$j['subscriber']['email_address'] : null,
         ];
     }
 

@@ -83,6 +83,28 @@
     }
   }
 
+  // Links added after load (for example the nav and footer that menu.js builds from menu.json) are
+  // tagged when they are clicked, so they carry the ref too.
+  function onClick(ev) {
+    var el = ev.target;
+    while (el && el.nodeType === 1 && el.tagName !== 'A') {
+      el = el.parentNode;
+    }
+    if (!el || el.nodeType !== 1 || !el.getAttribute) {
+      return;
+    }
+    var href = el.getAttribute('href');
+    if (!href || href.charAt(0) === '#' || /^(mailto:|tel:|javascript:)/i.test(href)) {
+      return;
+    }
+    var code = readCode();
+    if (code) {
+      el.setAttribute('href', withRef(href, code));
+    }
+  }
+
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('auxclick', onClick, true);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', apply);
   } else {

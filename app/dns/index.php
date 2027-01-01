@@ -215,8 +215,8 @@ function recordFrom(array $sent, ?array $existing): array
         if (present($sent, 'rr_target') || $existing === null || $target === '') {
             $target = trim((string)($sent['rr_target'] ?? $target));
         }
-        if ($target === '' || strlen($target) > 255 || strpbrk($target, "\r\n") !== false) {
-            fail($sent, 'rr_target is required and must be at most 255 characters');
+        if ($target === '' || strlen($target) > 4096 || strpbrk($target, "\r\n") !== false) {
+            fail($sent, 'rr_target is required and must be at most 4096 characters');
         }
     } else {
         $target = '';
@@ -377,7 +377,7 @@ try {
 if ($session === null) {
     fail($sent, 'a valid session is required', 401);
 }
-$brand = need($sent, 'brand');
+$brand = isset($session['oauth_grant']) && !isset($sent['brand']) ? (string)$session['brand'] : need($sent, 'brand');
 if ($brand !== (string)$session['brand']) {
     fail($sent, 'brand does not match this session', 403);
 }

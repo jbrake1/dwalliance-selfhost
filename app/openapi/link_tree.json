@@ -1,0 +1,135 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance Link Tree redirects",
+  "version": "1.0.0",
+  "description": "Redirects from old paths to new ones.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/link_tree/ (read-only).\n\nsession: Send the session id as JSON field session or as cookie session. The session id is never returned.\n\nnotes: /files create, update, delete and move maintain this table automatically: every uploaded path is registered; a rename or move writes a 301 from the old path to the new one and collapses chains; a delete drops the live registration and does not create a redirect. 404.php looks up a missing path and sends the row's status (301 or 302). Manual rows are for extra redirects, including to an http(s) URL."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/link_tree/"
+ },
+ "paths": {
+  "/link_tree/": {
+   "get": {
+    "operationId": "LinkTreeHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "LinkTree",
+    "summary": "DW Alliance Link Tree redirects: list, read, create, update, delete",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "list",
+           "read",
+           "create",
+           "update",
+           "delete"
+          ],
+          "description": "required: list, read, create, update, or delete"
+         },
+         "session": {
+          "type": "string",
+          "description": "JSON field session or cookie session. Required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "required for update and delete unless path is sent; optional for read"
+         },
+         "path": {
+          "type": "string",
+          "description": "the old path, no leading slash, same normalization as /files. required for create; optional filter prefix for list; may identify a row for read, update, and delete"
+         },
+         "target": {
+          "type": "string",
+          "description": "required for create: a same-brand path (no leading slash) or an http(s) URL"
+         },
+         "status": {
+          "type": "string",
+          "description": "optional, 301 or 302. Default 301"
+         },
+         "include_live": {
+          "type": "string",
+          "description": "list: optional true to include live path registrations (target is empty). Default is redirects only"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "list: optional whole number from 1 to 500. Default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/link_tree/index.php). Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "list": "Needs a session with FILE READ or SUPER_ADMIN. Lists this brand's redirects. Optional path is a prefix filter. include_live true also returns live path registrations (target is empty). Optional limit, 1 to 500, default 100. Returns ok and entries.",
+  "read": "Needs a session with FILE READ or SUPER_ADMIN, and id or path. Returns ok and entry.",
+  "create": "Needs a session with FILE CREATE or SUPER_ADMIN, plus path and target. target is a same-brand path or an http(s) URL. Optional status 301 or 302 (default 301). Refused if a file already lives at path (the real file wins). Existing redirects that targeted path are collapsed onto the new target. Returns ok and entry.",
+  "update": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id or path. Sent fields replace the old ones (target, status, and/or a new path). Returns ok and entry.",
+  "delete": "Needs a session with FILE DELETE or SUPER_ADMIN, and id or path. Removes that row only. It does not delete the file."
+ },
+ "x-live-help": {
+  "path": "/link_tree",
+  "session": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+  "actions": {
+   "list": "Needs a session with FILE READ or SUPER_ADMIN. Lists this brand's redirects. Optional path is a prefix filter. include_live true also returns live path registrations (target is empty). Optional limit, 1 to 500, default 100. Returns ok and entries.",
+   "read": "Needs a session with FILE READ or SUPER_ADMIN, and id or path. Returns ok and entry.",
+   "create": "Needs a session with FILE CREATE or SUPER_ADMIN, plus path and target. target is a same-brand path or an http(s) URL. Optional status 301 or 302 (default 301). Refused if a file already lives at path (the real file wins). Existing redirects that targeted path are collapsed onto the new target. Returns ok and entry.",
+   "update": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id or path. Sent fields replace the old ones (target, status, and/or a new path). Returns ok and entry.",
+   "delete": "Needs a session with FILE DELETE or SUPER_ADMIN, and id or path. Removes that row only. It does not delete the file."
+  },
+  "notes": "/files create, update, delete and move maintain this table automatically: every uploaded path is registered; a rename or move writes a 301 from the old path to the new one and collapses chains; a delete drops the live registration and does not create a redirect. 404.php looks up a missing path and sends the row's status (301 or 302). Manual rows are for extra redirects, including to an http(s) URL.",
+  "status": [
+   301,
+   302
+  ],
+  "javascript": "const res = await fetch('/link_tree/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'list', session: 'SESSION_ID' }) }).then(r => r.json());"
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

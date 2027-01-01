@@ -1,0 +1,909 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DW Alliance email relay",
+    "version": "1.1.0",
+    "description": "Per-brand pass-through email relays (the brand's own SMTP server or native REST transactional email providers: postmark, mailtrap, mailersend, smtp2go) and CRM sends logged in crm_email_log. Staff session + module EMAIL_RELAY rights required. No platform send limits. Secrets are AES-256-GCM encrypted at rest and never returned (has_secret only)."
+  },
+  "servers": [
+    {
+      "url": "https://app.dwalliance.com"
+    }
+  ],
+  "paths": {
+    "/email_relay/": {
+      "get": {
+        "operationId": "emailRelayHelp",
+        "summary": "Fields and actions (JSON help)",
+        "responses": {
+          "200": {
+            "description": "Help"
+          }
+        }
+      },
+      "post": {
+        "operationId": "emailRelay",
+        "summary": "create, read (get), list, update, delete, test a relay; send; list_logs (logs)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              },
+              "examples": {
+                "createGmail": {
+                  "summary": "Gmail with a Google App Password (STARTTLS 587)",
+                  "value": {
+                    "action": "create",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "label": "the operator Gmail",
+                    "provider_type": "smtp",
+                    "host": "smtp.gmail.com",
+                    "port": 587,
+                    "encryption": "starttls",
+                    "auth_type": "plain_login",
+                    "auth_username": "you@gmail.com",
+                    "auth_secret": "GOOGLE_APP_PASSWORD",
+                    "from_email": "you@gmail.com",
+                    "from_name": "the operator",
+                    "reply_to": "you@gmail.com",
+                    "is_default": true
+                  }
+                },
+                "createGmailSsl": {
+                  "summary": "Gmail over implicit SSL (465)",
+                  "value": {
+                    "action": "create",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "label": "the operator Gmail SSL",
+                    "host": "smtp.gmail.com",
+                    "port": 465,
+                    "encryption": "ssl",
+                    "auth_username": "you@gmail.com",
+                    "auth_secret": "GOOGLE_APP_PASSWORD",
+                    "from_email": "you@gmail.com"
+                  }
+                },
+                "read": {
+                  "value": {
+                    "action": "read",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "RELAY_ID"
+                  }
+                },
+                "list": {
+                  "value": {
+                    "action": "list",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE"
+                  }
+                },
+                "update": {
+                  "value": {
+                    "action": "update",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "RELAY_ID",
+                    "label": "Gmail (sales)",
+                    "is_default": true
+                  },
+                  "summary": "Rename a relay (label, or name) and make it the default"
+                },
+                "rotateSecret": {
+                  "value": {
+                    "action": "update",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "RELAY_ID",
+                    "auth_secret": "NEW_APP_PASSWORD"
+                  }
+                },
+                "delete": {
+                  "value": {
+                    "action": "delete",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "RELAY_ID"
+                  }
+                },
+                "test": {
+                  "value": {
+                    "action": "test",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "RELAY_ID",
+                    "to_email": "you@gmail.com"
+                  }
+                },
+                "testLoginOnly": {
+                  "value": {
+                    "action": "test",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "id": "RELAY_ID",
+                    "send_email": false
+                  }
+                },
+                "sendToPerson": {
+                  "value": {
+                    "action": "send",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "to_email": "client@example.com",
+                    "cc": [
+                      "partner@example.com"
+                    ],
+                    "subject": "Hello from Example Store",
+                    "body": "Plain text body",
+                    "html_body": "<p>Optional HTML body</p>",
+                    "owner_type": "PRSN",
+                    "owner_id": "PERSON_ID",
+                    "create_note": true
+                  }
+                },
+                "sendStandalone": {
+                  "value": {
+                    "action": "send",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "relay_id": "RELAY_ID",
+                    "to_email": "someone@example.com",
+                    "subject": "Hello",
+                    "body": "Text"
+                  }
+                },
+                "listLogs": {
+                  "value": {
+                    "action": "list_logs",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "owner_type": "CMPNY",
+                    "owner_id": "COMPANY_ID",
+                    "status": "sent",
+                    "limit": 50,
+                    "offset": 0
+                  }
+                },
+                "createWithName": {
+                  "summary": "Name the relay account with the name alias",
+                  "value": {
+                    "action": "create",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "name": "Sales Gmail",
+                    "host": "smtp.gmail.com",
+                    "port": 587,
+                    "encryption": "starttls",
+                    "auth_username": "sales@example.com",
+                    "auth_secret": "GOOGLE_APP_PASSWORD",
+                    "from_email": "sales@example.com"
+                  }
+                },
+                "sendByName": {
+                  "summary": "Send through a relay picked by name (case-insensitive)",
+                  "value": {
+                    "action": "send",
+                    "session": "SESSION_ID",
+                    "brand": "BRANDCODE",
+                    "relay_name": "sales gmail",
+                    "to_email": "client@example.com",
+                    "subject": "Hello",
+                    "body": "Text"
+                  }
+                },
+                "create_postmark": {
+                  "summary": "Create a Postmark REST relay",
+                  "value": {
+                    "action": "create",
+                    "session": "<50-char-session>",
+                    "brand": "<brand>",
+                    "label": "Brand Postmark",
+                    "provider_type": "postmark",
+                    "auth_secret": "<postmark-server-token>",
+                    "from_email": "hello@example.com",
+                    "from_name": "Your Brand",
+                    "is_default": true
+                  }
+                },
+                "create_mailtrap": {
+                  "summary": "Create a Mailtrap REST relay",
+                  "value": {
+                    "action": "create",
+                    "session": "<50-char-session>",
+                    "brand": "<brand>",
+                    "label": "Brand Mailtrap",
+                    "provider_type": "mailtrap",
+                    "auth_secret": "<mailtrap-api-token>",
+                    "from_email": "hello@example.com",
+                    "from_name": "Your Brand"
+                  }
+                },
+                "create_mailersend": {
+                  "summary": "Create a MailerSend REST relay",
+                  "value": {
+                    "action": "create",
+                    "session": "<50-char-session>",
+                    "brand": "<brand>",
+                    "label": "Brand MailerSend",
+                    "provider_type": "mailersend",
+                    "auth_secret": "<mailersend-api-token>",
+                    "from_email": "hello@example.com",
+                    "from_name": "Your Brand"
+                  }
+                },
+                "create_smtp2go": {
+                  "summary": "Create an SMTP2GO REST relay",
+                  "value": {
+                    "action": "create",
+                    "session": "<50-char-session>",
+                    "brand": "<brand>",
+                    "label": "Brand SMTP2GO",
+                    "provider_type": "smtp2go",
+                    "auth_secret": "<smtp2go-api-key>",
+                    "from_email": "hello@example.com",
+                    "from_name": "Your Brand"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok true. create/read/update: relay (RelayOut). list: relays, default_relay_id, key_ready. delete: deleted, was_default. test/send: status sent or verified, log_id, message_id, server_reply, relay_status, relay_label, note_id. list_logs: total, items (LogOut), next_offset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RelayResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SendResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LogsResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input, including SSRF refusals (private/loopback/link-local host, disallowed port) and a password over encryption none"
+          },
+          "401": {
+            "description": "No valid session"
+          },
+          "403": {
+            "description": "Brand does not match the session, or missing module right"
+          },
+          "404": {
+            "description": "Relay, person or company not found on this brand"
+          },
+          "409": {
+            "description": "Relay disabled, no default relay for send, or relay_name matches more than one relay (relay_ids lists them)"
+          },
+          "501": {
+            "description": "provider_type or auth_type not built yet (logged as failed for send)"
+          },
+          "502": {
+            "description": "SMTP server refused or failed (connect, TLS, AUTH, recipient, DATA). Logged as failed; relay status error for connect/TLS/AUTH problems."
+          },
+          "503": {
+            "description": "Encryption key not set up on this server"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Request": {
+        "type": "object",
+        "required": [
+          "action",
+          "session",
+          "brand"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "read",
+              "get",
+              "list",
+              "update",
+              "delete",
+              "test",
+              "send",
+              "list_logs",
+              "logs"
+            ],
+            "description": "create, read (get), list, update, delete, test, send, list_logs (logs)"
+          },
+          "session": {
+            "type": "string",
+            "description": "50 hex characters from /session"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "relay id (read, update, delete, test) or log id (list_logs). read, update, delete and test may use relay_name instead."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Name of the relay account. Required on create."
+          },
+          "provider_type": {
+            "type": "string",
+            "enum": [
+              "smtp",
+              "gmail_oauth",
+              "resend",
+              "postmark",
+              "sendgrid",
+              "ses",
+              "mailtrap",
+              "mailersend",
+              "smtp2go"
+            ],
+            "default": "smtp",
+            "description": "smtp (default), postmark, mailtrap, mailersend, smtp2go are built. gmail_oauth, resend, sendgrid, ses can be saved but test/send answer 501."
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          },
+          "from_email": {
+            "type": "string",
+            "format": "email"
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "true makes this the brand default (previous default unset in the same transaction). The brand's first relay becomes default."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "description": "error is set only by test/send."
+          },
+          "host": {
+            "type": "string",
+            "description": "Required for smtp (e.g. smtp.gmail.com; private/loopback/link-local addresses refused). Optional/unused for REST providers (official HTTPS endpoints are hardcoded)."
+          },
+          "port": {
+            "type": "integer",
+            "description": "Optional for smtp (defaults: 587 starttls, 465 ssl, 25 none). Optional/unused for REST providers."
+          },
+          "encryption": {
+            "type": "string",
+            "enum": [
+              "starttls",
+              "ssl",
+              "none"
+            ],
+            "default": "starttls"
+          },
+          "auth_type": {
+            "type": "string",
+            "enum": [
+              "plain_login",
+              "api_key",
+              "bearer_token",
+              "oauth2",
+              "none"
+            ],
+            "default": "plain_login",
+            "description": "SMTP: plain_login (default), api_key, none. REST providers: api_key (default for postmark, smtp2go) or bearer_token (default for mailtrap, mailersend); either accepted. oauth2 reserved (501)."
+          },
+          "auth_username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          },
+          "auth_secret": {
+            "type": "string",
+            "writeOnly": true,
+            "maxLength": 4096,
+            "description": "Write only. Encrypted at rest (AES-256-GCM, key outside the DB). Never returned. Omit on update to keep it."
+          },
+          "clear_secret": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "to_email": {
+            "type": "string",
+            "format": "email",
+            "description": "send: required. test: default from_email."
+          },
+          "send_email": {
+            "type": "boolean",
+            "default": true,
+            "description": "Default true. Set false on SMTP relays to verify connect, TLS, and AUTH without sending mail. REST providers require send_email: true (false answers 400)."
+          },
+          "relay_id": {
+            "type": "string",
+            "description": "send: pick the relay by id (default is the brand default relay). list_logs: filter."
+          },
+          "cc": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            ]
+          },
+          "bcc": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "email"
+                }
+              }
+            ],
+            "description": "Envelope only, never a header. Up to 50 recipients in to/cc/bcc together."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 900
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain text (UTF-8, up to 1 MB). Required unless html_body."
+          },
+          "html_body": {
+            "type": "string",
+            "description": "Optional HTML (multipart/alternative)."
+          },
+          "owner_type": {
+            "type": "string",
+            "enum": [
+              "PRSN",
+              "CMPNY"
+            ]
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "create_note": {
+            "type": "boolean",
+            "description": "send: add a /notes note when sent (needs NOTE CREATE)."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "send",
+              "test"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "default": 0
+          },
+          "include_body": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Alias for label on create and update. Send both only with the same value."
+          },
+          "relay_name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Pick the relay by its name (label), case-insensitive, on your brand. Works on send, test, read, update and delete. 404 if no relay has that name, 409 if more than one does. Not together with an id."
+          },
+          "relay_label": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Same as relay_name."
+          }
+        }
+      },
+      "RelayOut": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "Name of the relay account"
+          },
+          "provider_type": {
+            "type": "string"
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_email": {
+            "type": "string"
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled",
+              "error"
+            ]
+          },
+          "sent_24h": {
+            "type": "integer"
+          },
+          "host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "encryption": {
+            "type": "string"
+          },
+          "auth_type": {
+            "type": "string"
+          },
+          "auth_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_secret": {
+            "type": "boolean",
+            "description": "true when a secret is saved. No part of the secret is ever returned."
+          },
+          "has_oauth_token": {
+            "type": "boolean"
+          },
+          "oauth_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_tested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_updated_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RelayResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "relay": {
+            "$ref": "#/components/schemas/RelayOut"
+          },
+          "relays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelayOut"
+            }
+          },
+          "default_relay_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key_ready": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "secret_changed": {
+            "type": "boolean"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "was_default": {
+            "type": "boolean"
+          },
+          "db_utc_offset": {
+            "type": "string"
+          }
+        }
+      },
+      "SendResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "verified",
+              "failed"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "to_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server_reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relay_id": {
+            "type": "string"
+          },
+          "relay_status": {
+            "type": "string"
+          },
+          "log_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relay_label": {
+            "type": "string",
+            "description": "Name of the relay that was used"
+          }
+        }
+      },
+      "LogOut": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "relay_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "owner_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_email": {
+            "type": "string"
+          },
+          "to_email": {
+            "type": "string"
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bcc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body_preview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "failed"
+            ]
+          },
+          "provider_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sent_at": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "html_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "LogsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogOut"
+            }
+          },
+          "db_utc_offset": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

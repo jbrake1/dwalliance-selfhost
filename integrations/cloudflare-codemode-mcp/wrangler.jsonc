@@ -1,0 +1,52 @@
+{
+  // Cloudflare Code Mode MCP server for the DW Alliance API.
+  // Two deployments from this file:
+  //   npx wrangler deploy                 -> dw-alliance-codemode-mcp           (full access)
+  //   npx wrangler deploy --env readonly  -> dw-alliance-codemode-mcp-readonly  (read-only)
+  "name": "dw-alliance-codemode-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  // nodejs_compat is required by @cloudflare/codemode (the sandbox Worker also runs with it).
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Dynamic Worker Loader: runs the agent's code in an isolated V8 sandbox (no network of its own).
+  "worker_loaders": [{ "binding": "LOADER" }],
+
+  // No "routes" here on purpose. A Workers custom domain or route needs the zone on Cloudflare, and
+  // example.com is served by the DW platform's own name servers (ns1-3.example.com). See deploy/README.md
+  // for how mcp.example.com is served instead (a reverse proxy on the DW edge).
+
+  "vars": {
+    // "true": only read-style actions (read, list, search, get_*) and read routes are allowed.
+    "DW_READ_ONLY": "false",
+    // "false": block brand creation (account_setup, end_user_account_setup), customer sign-in and /session/ sign-in emails.
+    // On by default, because agents are meant to be able to create brands and trigger sign-in emails.
+    "DW_ALLOW_EMAIL_FLOWS": "true",
+    // Store domains an agent may read public /store/ data from, comma separated (empty = only app.example.com).
+    // Example: "shop.example.com"
+    "DW_STORE_DOMAINS": "",
+    // Public origin clients use (the edge proxies with Host set to the workers.dev name), used in the OAuth
+    // discovery documents. Empty = the request's own origin.
+    "DW_PUBLIC_ORIGIN": "https://mcp.example.com",
+    // "true" only once app.example.com has "dcr": true in oauth.json (advertises /oauth/register/).
+    "DW_OAUTH_DCR": "false"
+  },
+
+  "observability": { "enabled": false },
+
+  "env": {
+    // Read-only deployment. Bindings and vars are NOT inherited by an environment, so they are repeated.
+    "readonly": {
+      "name": "dw-alliance-codemode-mcp-readonly",
+      "worker_loaders": [{ "binding": "LOADER" }],
+      "vars": {
+        "DW_READ_ONLY": "true",
+        "DW_ALLOW_EMAIL_FLOWS": "false",
+        "DW_STORE_DOMAINS": "",
+        "DW_PUBLIC_ORIGIN": "https://mcp-readonly.example.com",
+        "DW_OAUTH_DCR": "false"
+      },
+      "observability": { "enabled": false }
+    }
+  }
+}

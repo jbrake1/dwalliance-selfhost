@@ -1,0 +1,3578 @@
+{
+  "schema": "dw-catalog/1",
+  "origin": "https://app.example.com",
+  "generated": "2026-12-15",
+  "sources": {
+    "help": [
+      "account_setup",
+      "address",
+      "affiliate",
+      "crm",
+      "customer_session",
+      "dns",
+      "domain",
+      "end_user_account_setup",
+      "files",
+      "link_tree",
+      "note_files",
+      "notes",
+      "permissions",
+      "relation",
+      "session",
+      "store"
+    ],
+    "openapi": [
+      "openapi/affiliate.json",
+      "openapi/files.json"
+    ]
+  },
+  "modules": [
+    {
+      "name": "account_setup",
+      "path": "/account_setup/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "account_setup.flow",
+          "module": "account_setup",
+          "path": "/account_setup/",
+          "action": null,
+          "kind": "action",
+          "summary": "See the module notes for the request flow.",
+          "description": "This module has no named actions. Read the module notes for the request flow.",
+          "auth": "No session needed.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": true
+        }
+      ],
+      "auth": "No session needed.",
+      "notes": "{\"flow\":[\"1. POST email. Response is id. A 6-char confirmation_id is emailed. It expires 30 minutes after created.\",\"2. POST id, confirmation_id, first_name, last_name, and optional company_name. After 5 wrong confirmation_ids the id is cancelled; start again with step 1.\",\"3. That writes person, email, optional company, and a brand row. The brand stored on those rows is the new brand code.\",\"4. If company_name is entered, one relation row is written for the new person and that company.\",\"5. The new person gets LOGIN read, and create, read, update, and delete on FILE, CRM, NOTE, DNS, and DOMAIN.\",\"6. A second email delivers the brand code. Use it with /session. It is never returned in JSON.\"],\"step1\":{\"required\":[\"email\"],\"returns\":[\"id\"]},\"step2\":{\"required\":[\"id\",\"confirmation_id\",\"first_name\",\"last_name\"],\"optional\":[\"company_name\"],\"returns\":[\"person_id\",\"company_id\",\"relation_id\",\"brand_emailed\"]}}"
+    },
+    {
+      "name": "address",
+      "path": "/address/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "address.create",
+          "module": "address",
+          "path": "/address/",
+          "action": "create",
+          "kind": "action",
+          "summary": "line_1, city, state, zipcode required; line_2, line_3, country (default US) optional; address_type Billing, Shipping or Other (default Shipping).",
+          "description": "line_1, city, state, zipcode required; line_2, line_3, country (default US) optional; address_type Billing, Shipping or Other (default Shipping). Returns address_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "address.delete",
+          "module": "address",
+          "path": "/address/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "address_id.",
+          "description": "address_id. Past orders keep their own copy of the address.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "address.list",
+          "module": "address",
+          "path": "/address/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Your addresses (customer), or owner_type + owner_id (staff).",
+          "description": "Your addresses (customer), or owner_type + owner_id (staff). Optional address_type.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "address.read",
+          "module": "address",
+          "path": "/address/",
+          "action": "read",
+          "kind": "action",
+          "summary": "address_id.",
+          "description": "address_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "address.update",
+          "module": "address",
+          "path": "/address/",
+          "action": "update",
+          "kind": "action",
+          "summary": "address_id plus any fields to change (line_1, line_2, line_3, city, state, zipcode, country, address_type).",
+          "description": "address_id plus any fields to change (line_1, line_2, line_3, city, state, zipcode, country, address_type). Send an empty string to clear an optional line.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "notes": "{\"who\":{\"customer\":\"Signed in on the store domain. No session field; only your own addresses.\",\"staff\":\"Send session and brand (from /session). Needs CRM rights. Send owner_type PRSN or CMPNY and owner_id (a person or company on your brand).\"}}"
+    },
+    {
+      "name": "affiliate",
+      "path": "/affiliate/",
+      "helpStatus": "openapi",
+      "operations": [
+        {
+          "id": "affiliate.join",
+          "module": "affiliate",
+          "path": "/affiliate/join/",
+          "action": null,
+          "kind": "route",
+          "summary": "Join by email (browser flow)",
+          "description": "For a browser or an in-page assistant without a connection: request_verify emails a code and link to the address (never returned); verify with that code sets a join cookie; then save_profile and the channel actions work with that cookie. Connected apps do not need this: use joinAffiliateProgram.",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "request_verify",
+                  "verify",
+                  "save_profile",
+                  "add_channel",
+                  "update_channel",
+                  "remove_channel",
+                  "me",
+                  "referrals",
+                  "commission_summary",
+                  "send_my_link"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "description": "request_verify"
+              },
+              "code": {
+                "type": "string",
+                "description": "verify: the code from the email, typed by the person"
+              },
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "company_name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "handle": {
+                "type": "string"
+              },
+              "affiliate_channel_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "joinByEmail",
+          "method": "POST",
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "affiliate.me",
+          "module": "affiliate",
+          "path": "/affiliate/me/",
+          "action": null,
+          "kind": "route",
+          "summary": "My affiliate status",
+          "description": "The signed-in person's affiliate account on this website: joined or not, status, channels, referral counts, the commission percent for new referrals, and the program terms. The referral code and link are never returned; use emailMyReferralLink.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "source": "openapi",
+          "operationId": "getMyAffiliate",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "verify your email first (or connect with the affiliate:join permission)"
+          }
+        },
+        {
+          "id": "affiliate.me.channel_add",
+          "module": "affiliate",
+          "path": "/affiliate/me/channel_add",
+          "action": null,
+          "kind": "route",
+          "summary": "Add a channel",
+          "description": "Add a place where the affiliate will share links (type + handle or URL).",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "Channel type, e.g. website, youtube, instagram, newsletter, other."
+              },
+              "handle": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "handle"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "addMyChannel",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.me.channel_remove",
+          "module": "affiliate",
+          "path": "/affiliate/me/channel_remove",
+          "action": null,
+          "kind": "route",
+          "summary": "Remove a channel",
+          "description": "Remove one of the affiliate's channels (ask the person first).",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "affiliate_channel_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "affiliate_channel_id"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "removeMyChannel",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.me.channel_update",
+          "module": "affiliate",
+          "path": "/affiliate/me/channel_update",
+          "action": null,
+          "kind": "route",
+          "summary": "Change a channel",
+          "description": "Change a channel's type or handle.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "affiliate_channel_id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "handle": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "affiliate_channel_id",
+              "type",
+              "handle"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "updateMyChannel",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.me.commissions",
+          "module": "affiliate",
+          "path": "/affiliate/me/commissions",
+          "action": null,
+          "kind": "route",
+          "summary": "My commission summary",
+          "description": "Commission totals by status (USD) and the percent that applies to new referrals.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "source": "openapi",
+          "operationId": "getMyCommissionSummary",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "verify your email first (or connect with the affiliate:join permission)"
+          }
+        },
+        {
+          "id": "affiliate.me.email_report",
+          "module": "affiliate",
+          "path": "/affiliate/me/email_report",
+          "action": null,
+          "kind": "route",
+          "summary": "Email me my affiliate report",
+          "description": "Emails the same report as raw JSON (in the body and as a .json attachment) only to the person's own verified email. Takes the same filters. The reply only says it was sent.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "referrals",
+                  "conversions",
+                  "commissions",
+                  "ownership"
+                ],
+                "description": "summary (default): totals + groups. referrals, conversions (with masked client and subscription), commissions (ledger), ownership (your transfer history)."
+              },
+              "from": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "period": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ],
+                "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+              },
+              "updated_after": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Incremental sync: only rows changed after this ISO-8601 UTC time (lists are ordered by updated_at, then id)."
+              },
+              "channel_id": {
+                "type": "string",
+                "description": "Only this channel (from getMyAffiliate), or main for the main link."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "paid",
+                  "reversed"
+                ],
+                "description": "commissions view only."
+              },
+              "converted": {
+                "type": "boolean",
+                "description": "referrals view only."
+              },
+              "group_by": {
+                "type": "string",
+                "enum": [
+                  "period",
+                  "code",
+                  "channel",
+                  "none"
+                ],
+                "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "emailMyAffiliateReport",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "affiliate.me.join",
+          "module": "affiliate",
+          "path": "/affiliate/me/join",
+          "action": null,
+          "kind": "route",
+          "summary": "Join the affiliate program",
+          "description": "Join (or update name/company). Show the terms from getMyAffiliate first; join only when the person agrees. A first join emails their code and link (mailed=true); never returned here. 402 = the site's add-on is full: tell the person.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "first_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "last_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "company_name": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "first_name",
+              "last_name"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "joinAffiliateProgram",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.me.referrals",
+          "module": "affiliate",
+          "path": "/affiliate/me/referrals",
+          "action": null,
+          "kind": "route",
+          "summary": "List my referrals",
+          "description": "The affiliate's referrals, newest first: date, source, channel type, landing website, commission percent captured, converted or not. No visitor data.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "listMyReferrals",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "verify your email first (or connect with the affiliate:join permission)"
+          }
+        },
+        {
+          "id": "affiliate.me.report",
+          "module": "affiliate",
+          "path": "/affiliate/me/report",
+          "action": null,
+          "kind": "route",
+          "summary": "My affiliate report (JSON)",
+          "description": "Read-only report of the person's own affiliate data: referrals, conversions, commissions, ownership. Amounts are decimal strings in USD, times ISO-8601 UTC. No codes. Page with next_cursor; sync with updated_after.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "referrals",
+                  "conversions",
+                  "commissions",
+                  "ownership"
+                ],
+                "description": "summary (default): totals + groups. referrals, conversions (with masked client and subscription), commissions (ledger), ownership (your transfer history)."
+              },
+              "from": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "period": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ],
+                "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Rows or groups per page (default 50)."
+              },
+              "cursor": {
+                "type": "string",
+                "description": "next_cursor from the previous page."
+              },
+              "updated_after": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Incremental sync: only rows changed after this ISO-8601 UTC time (lists are ordered by updated_at, then id)."
+              },
+              "channel_id": {
+                "type": "string",
+                "description": "Only this channel (from getMyAffiliate), or main for the main link."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "paid",
+                  "reversed"
+                ],
+                "description": "commissions view only."
+              },
+              "converted": {
+                "type": "boolean",
+                "description": "referrals view only."
+              },
+              "group_by": {
+                "type": "string",
+                "enum": [
+                  "period",
+                  "code",
+                  "channel",
+                  "none"
+                ],
+                "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "getMyAffiliateReport",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "verify your email first (or connect with the affiliate:join permission)"
+          }
+        },
+        {
+          "id": "affiliate.me.send_link",
+          "module": "affiliate",
+          "path": "/affiliate/me/send_link",
+          "action": null,
+          "kind": "route",
+          "summary": "Email me my referral link",
+          "description": "Sends the affiliate's referral link and code to their own email address. They are never returned to the assistant: tell the person to check their email.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:join)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "source": "openapi",
+          "operationId": "emailMyReferralLink",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:join"
+          ],
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "affiliate.staff.default_rate",
+          "module": "affiliate",
+          "path": "/affiliate/staff/default_rate",
+          "action": null,
+          "kind": "route",
+          "summary": "Set the default commission rate (staff)",
+          "description": "The website's default commission percent for NEW referrals (0-100). Confirm the number with the person before calling.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "percent": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "Percent from 0 to 100 (up to 2 decimals). Applies to NEW referrals only; earlier referrals keep the rate they were captured with."
+              }
+            },
+            "required": [
+              "percent"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "setDefaultCommissionRate",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.staff.email_report",
+          "module": "affiliate",
+          "path": "/affiliate/staff/email_report",
+          "action": null,
+          "kind": "route",
+          "summary": "Email me the program report (staff)",
+          "description": "Emails the same program report as raw JSON (body + .json attachment) only to the signed-in staff member's own verified email on this website. The reply only says it was sent.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "affiliate",
+                  "referrals",
+                  "conversions",
+                  "commissions",
+                  "transfers"
+                ],
+                "description": "summary (default, whole program), affiliate (one affiliate, needs affiliate), referrals, conversions, commissions (ledger), transfers (ownership history)."
+              },
+              "affiliate": {
+                "type": "string",
+                "description": "affiliate_id from readAffiliateProgram (the affiliate's referral code is also accepted, but never shown by this API)."
+              },
+              "from": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "group_by": {
+                "type": "string",
+                "enum": [
+                  "period",
+                  "code",
+                  "channel",
+                  "affiliate",
+                  "none"
+                ],
+                "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+              },
+              "period": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ],
+                "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+              },
+              "updated_after": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Incremental sync: only rows changed after this ISO-8601 UTC time (lists are ordered by updated_at, then id)."
+              },
+              "channel_id": {
+                "type": "string",
+                "description": "Only this channel (from getMyAffiliate), or main for the main link."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "paid",
+                  "reversed"
+                ],
+                "description": "commissions view only."
+              },
+              "converted": {
+                "type": "boolean",
+                "description": "referrals view only."
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "emailAffiliateProgramReport",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "affiliate.staff.override",
+          "module": "affiliate",
+          "path": "/affiliate/staff/override",
+          "action": null,
+          "kind": "route",
+          "summary": "Set one affiliate's rate (staff)",
+          "description": "Commission percent for NEW referrals of one affiliate (0-100), or percent \"default\" to go back to the website default.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "affiliate": {
+                "type": "string",
+                "description": "affiliate_id from readAffiliateProgram (the affiliate's referral code is also accepted, but never shown by this API)."
+              },
+              "percent": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "0-100, or \"default\" to clear the override."
+              }
+            },
+            "required": [
+              "affiliate",
+              "percent"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "setAffiliateCommissionOverride",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.staff.program_settings",
+          "module": "affiliate",
+          "path": "/affiliate/staff/program_settings",
+          "action": null,
+          "kind": "route",
+          "summary": "Change program settings (staff)",
+          "description": "Turn the program on or off, change the default commission percent, or set custom terms (empty terms = the standard terms). Only the fields you send change. The client discount and the add-on plan are pricing: they cannot be changed through this API (403).",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "program_enabled": {
+                "type": "boolean"
+              },
+              "default_commission_percent": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "Percent from 0 to 100 (up to 2 decimals). Applies to NEW referrals only; earlier referrals keep the rate they were captured with."
+              },
+              "terms": {
+                "type": "string",
+                "maxLength": 20000
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "updateAffiliateProgramSettings",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.staff.read",
+          "module": "affiliate",
+          "path": "/affiliate/staff/read",
+          "action": null,
+          "kind": "route",
+          "summary": "Affiliate program overview (staff)",
+          "description": "Program settings, add-on usage (read-only), affiliates (id, name, owner, status, rate override, the percent for new referrals, referral counts) and pending transfer requests. No codes or email addresses.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "source": "openapi",
+          "operationId": "readAffiliateProgram",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "sign in required"
+          }
+        },
+        {
+          "id": "affiliate.staff.report",
+          "module": "affiliate",
+          "path": "/affiliate/staff/report",
+          "action": null,
+          "kind": "route",
+          "summary": "Affiliate program report (staff, JSON)",
+          "description": "Read-only report for this website's program: totals by period, code, channel or affiliate; one affiliate; referral, conversion, commission and transfer lists. Decimal-string USD, ISO-8601 UTC, no codes.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "affiliate",
+                  "referrals",
+                  "conversions",
+                  "commissions",
+                  "transfers"
+                ],
+                "description": "summary (default, whole program), affiliate (one affiliate, needs affiliate), referrals, conversions, commissions (ledger), transfers (ownership history)."
+              },
+              "affiliate": {
+                "type": "string",
+                "description": "affiliate_id from readAffiliateProgram (the affiliate's referral code is also accepted, but never shown by this API)."
+              },
+              "from": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "description": "UTC date YYYY-MM-DD (inclusive)."
+              },
+              "group_by": {
+                "type": "string",
+                "enum": [
+                  "period",
+                  "code",
+                  "channel",
+                  "affiliate",
+                  "none"
+                ],
+                "description": "summary: period (default), code (per referral code: main link or channel, shown by id), channel (type), affiliate (staff only), none."
+              },
+              "period": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ],
+                "description": "For group_by period (default month; weeks start Monday; day needs from+to within 366 days)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Rows or groups per page (default 50)."
+              },
+              "cursor": {
+                "type": "string",
+                "description": "next_cursor from the previous page."
+              },
+              "updated_after": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Incremental sync: only rows changed after this ISO-8601 UTC time (lists are ordered by updated_at, then id)."
+              },
+              "channel_id": {
+                "type": "string",
+                "description": "Only this channel (from getMyAffiliate), or main for the main link."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "paid",
+                  "reversed"
+                ],
+                "description": "commissions view only."
+              },
+              "converted": {
+                "type": "boolean",
+                "description": "referrals view only."
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "getAffiliateProgramReport",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "sign in required"
+          }
+        },
+        {
+          "id": "affiliate.staff.transfer_approve",
+          "module": "affiliate",
+          "path": "/affiliate/staff/transfer_approve",
+          "action": null,
+          "kind": "route",
+          "summary": "Approve a transfer request (staff)",
+          "description": "Approves a pending request: the transfer is recorded with approved_by = the connected staff person and takes effect. Only when the person clearly says to approve this request.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:transfer)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "request_id"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "approveAffiliateTransfer",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:transfer"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.staff.transfer_reject",
+          "module": "affiliate",
+          "path": "/affiliate/staff/transfer_reject",
+          "action": null,
+          "kind": "route",
+          "summary": "Reject a transfer request (staff)",
+          "description": "Rejects a pending request; nothing changes.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:transfer)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "request_id"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "rejectAffiliateTransfer",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:transfer"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.staff.transfer_request",
+          "module": "affiliate",
+          "path": "/affiliate/staff/transfer_request",
+          "action": null,
+          "kind": "route",
+          "summary": "Request a transfer of an affiliate right (staff)",
+          "description": "Files a PENDING request to move an affiliate right (sale, inheritance, corporate transfer, other) to another person on this website, identified by email. Nothing changes until staff approve it with approveAffiliateTransfer.",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "affiliate": {
+                "type": "string",
+                "description": "affiliate_id from readAffiliateProgram (the affiliate's referral code is also accepted, but never shown by this API)."
+              },
+              "to_email": {
+                "type": "string",
+                "format": "email"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "sale",
+                  "inheritance",
+                  "corporate_transfer",
+                  "other"
+                ]
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "effective_at": {
+                "type": "string",
+                "description": "Optional date/time, e.g. 2026-12-01"
+              },
+              "to_company": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "affiliate",
+              "to_email",
+              "reason"
+            ]
+          },
+          "source": "openapi",
+          "operationId": "requestAffiliateTransfer",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "affiliate.staff.transfer_requests",
+          "module": "affiliate",
+          "path": "/affiliate/staff/transfer_requests",
+          "action": null,
+          "kind": "route",
+          "summary": "List transfer requests (staff)",
+          "description": "Transfer requests by status (default pending).",
+          "auth": "OpenAPI security: dwOAuth (affiliate:manage)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "rejected",
+                  "cancelled",
+                  "all"
+                ]
+              }
+            }
+          },
+          "source": "openapi",
+          "operationId": "listAffiliateTransferRequests",
+          "method": "POST",
+          "oauthScopes": [
+            "affiliate:manage"
+          ],
+          "sessionAuth": "cookie",
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "sign in required"
+          }
+        }
+      ],
+      "description": "Run a website's affiliate program for the signed-in person. The website (brand) is the host you call; a connection made on another website is refused. Affiliates (affiliate:join) join, manage channels and see their own referrals and commissions; referral codes and links are only ever sent to the affiliate's email. Staff (affiliate:manage) see the program, change commission rates for NEW referrals (0-100%) and file transfer requests; approving a transfer needs affiliate:transfer. Prices, the client discount and add-on plans cannot be changed through this API.",
+      "oauth": {
+        "authorizationUrl": "https://app.example.com/oauth/authorize/",
+        "tokenUrl": "https://app.example.com/oauth/token/",
+        "scopes": {
+          "affiliate:join": "Join the affiliate program, manage your channels, see your referrals and commissions, email you your link",
+          "affiliate:manage": "Staff: manage the affiliate program (rates, settings, transfer requests)",
+          "affiliate:transfer": "Staff: approve or reject affiliate transfer requests",
+          "files.read": "See website files and version history",
+          "files.write": "Make drafts and publish when the person says so",
+          "markup.read": "Read Suggest-an-edit requests"
+        }
+      }
+    },
+    {
+      "name": "crm",
+      "path": "/crm/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "crm.create_company",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "create_company",
+          "kind": "action",
+          "summary": "name.",
+          "description": "name. Writes a company on the session brand.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.create_person",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "create_person",
+          "kind": "action",
+          "summary": "first_name, last_name, optional remote_system (YES or NO, NO when omitted; YES marks an AI agent or outside system).",
+          "description": "first_name, last_name, optional remote_system (YES or NO, NO when omitted; YES marks an AI agent or outside system). Writes a person on the session brand and returns person_id and remote_system.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.delete_company",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "delete_company",
+          "kind": "action",
+          "summary": "company_id.",
+          "description": "company_id. Also removes relation rows for that company on this brand.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.delete_person",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "delete_person",
+          "kind": "action",
+          "summary": "person_id.",
+          "description": "person_id. Also removes that person relation rows on this brand.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.read_person",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "read_person",
+          "kind": "action",
+          "summary": "person_id.",
+          "description": "person_id. Returns person {id, first_name, middle_name, last_name, remote_system, created}.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.search_person",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "search_person",
+          "kind": "action",
+          "summary": "optional q (part of first or last name), optional remote_system (YES or NO), optional limit 1 to 100.",
+          "description": "optional q (part of first or last name), optional remote_system (YES or NO), optional limit 1 to 100. Returns people with the same fields as read_person, ordered by name.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.update_company",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "update_company",
+          "kind": "action",
+          "summary": "company_id, name.",
+          "description": "company_id, name.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "crm.update_person",
+          "module": "crm",
+          "path": "/crm/",
+          "action": "update_person",
+          "kind": "action",
+          "summary": "person_id, first_name, last_name, optional remote_system (YES or NO; unchanged when omitted).",
+          "description": "person_id, first_name, last_name, optional remote_system (YES or NO; unchanged when omitted). Returns person_id and remote_system.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+      "notes": "{\"note\":\"Relationship CRUD is /relation, not /crm.\",\"examples\":{\"create_person\":\"const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_person', session: 'SESSION_ID', brand: 'BRANDCODE', first_name: 'Ada', last_name: 'Lovelace', remote_system: 'NO' }) }).then(r => r.json());\",\"update_person\":\"const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update_person', session: 'SESSION_ID', brand: 'BRANDCODE', person_id: 'PERSON_ID', first_name: 'Ada', last_name: 'Lovelace' }) }).then(r => r.json());\",\"delete_person\":\"const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_person', session: 'SESSION_ID', brand: 'BRANDCODE', person_id: 'PERSON_ID' }) }).then(r => r.json());\",\"create_company\":\"const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_company', session: 'SESSION_ID', brand: 'BRANDCODE', name: 'Example LLC' }) }).then(r => r.json());\",\"update_company\":\"const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update_company', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', name: 'Example LLC' }) }).then(r => r.json());\",\"delete_company\":\"const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_company', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID' }) }).then(r => r.json());\"}}"
+    },
+    {
+      "name": "customer_session",
+      "path": "/customer_session/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "customer_session.logout",
+          "module": "customer_session",
+          "path": "/customer_session/",
+          "action": "logout",
+          "kind": "action",
+          "summary": "POST {\"action\":\"logout\"}.",
+          "description": "POST {\"action\":\"logout\"}. Ends the session on this domain.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "customer_session.request_code",
+          "module": "customer_session",
+          "path": "/customer_session/",
+          "action": "request_code",
+          "kind": "action",
+          "summary": "POST {\"action\":\"request_code\",\"email\":\"you@example.com\"}.",
+          "description": "POST {\"action\":\"request_code\",\"email\":\"you@example.com\"}. Always returns id and the same message; the 6-character code is emailed only if the email has an account on this site.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "customer_session.verify",
+          "module": "customer_session",
+          "path": "/customer_session/",
+          "action": "verify",
+          "kind": "action",
+          "summary": "POST {\"action\":\"verify\",\"id\":\"ID\",\"code\":\"CODE\"}.",
+          "description": "POST {\"action\":\"verify\",\"id\":\"ID\",\"code\":\"CODE\"}. Signs in on this domain (HttpOnly cookie; the session id is never in the response).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": true
+        },
+        {
+          "id": "customer_session.whoami",
+          "module": "customer_session",
+          "path": "/customer_session/",
+          "action": "whoami",
+          "kind": "action",
+          "summary": "POST {\"action\":\"whoami\"}.",
+          "description": "POST {\"action\":\"whoami\"}. Who is signed in on this domain, or signed_in false.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": true
+        }
+      ],
+      "description": "Customer sign-in with an emailed code, on the store's own domain. The session is tied to that domain and lasts 30 days. Staff use /session/.",
+      "notes": "{\"limits\":\"1 code per account per minute, 5 per hour. 5 wrong codes cancel the id.\"}"
+    },
+    {
+      "name": "dns",
+      "path": "/dns/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "dns.create",
+          "module": "dns",
+          "path": "/dns/",
+          "action": "create",
+          "kind": "action",
+          "summary": "company_id, domain, rr_type, rr_fqdn, and the fields that type uses.",
+          "description": "company_id, domain, rr_type, rr_fqdn, and the fields that type uses. The zone must already belong to this company. Claim it with /domain action create.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DNS and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "dns.delete",
+          "module": "dns",
+          "path": "/dns/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "company_id and rr_id.",
+          "description": "company_id and rr_id.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DNS and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "dns.read",
+          "module": "dns",
+          "path": "/dns/",
+          "action": "read",
+          "kind": "action",
+          "summary": "company_id.",
+          "description": "company_id. Optional rr_id or domain. Returns records for zones this company owns.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DNS and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "dns.update",
+          "module": "dns",
+          "path": "/dns/",
+          "action": "update",
+          "kind": "action",
+          "summary": "company_id, rr_id, and any fields to replace.",
+          "description": "company_id, rr_id, and any fields to replace. The zone must already belong to this company.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DNS and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Required. Send session and brand. Brand must match the session. Module DNS and the right for the action.",
+      "notes": "{\"store\":\"Rows are written to crm.dns. dns_history is also written to the database. Claim the zone first with /domain. /dns no longer claims names.\",\"protected\":\"Refused for every brand: app.example.com, ns1.example.com, ns2.example.com, ns3.example.com, mail.example.com, store.example.com and every name under them, plus MX, NS, and SOA records on example.com.\",\"rr_type\":{\"+\":\"A. rr_fqdn and rr_ip\",\"=\":\"A and PTR. rr_fqdn and rr_ip\",\"C\":\"CNAME. rr_fqdn and rr_target\",\"@\":\"MX. rr_fqdn, rr_target, rr_mx_dist. rr_ip is optional\",\".\":\"NS. rr_fqdn and rr_target. rr_ip is optional\",\"&\":\"NS delegation. rr_fqdn and rr_target\",\"^\":\"PTR. rr_fqdn and rr_target\",\"Z\":\"SOA. rr_fqdn plus the SOA columns when sent\",\"'\":\"TXT. rr_fqdn and rr_target\"},\"examples\":{\"create\":\"const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain: 'example.com', rr_type: '+', rr_fqdn: 'www.example.com', rr_ip: '192.0.2.10' }) }).then(r => r.json());\",\"read\":\"const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain: 'example.com' }) }).then(r => r.json());\",\"update\":\"const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', rr_id: 1, rr_ip: '192.0.2.11' }) }).then(r => r.json());\",\"delete\":\"const res = await fetch('/dns/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', rr_id: 1 }) }).then(r => r.json());\"}}"
+    },
+    {
+      "name": "domain",
+      "path": "/domain/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "domain.create",
+          "module": "domain",
+          "path": "/domain/",
+          "action": "create",
+          "kind": "action",
+          "summary": "company_id and domain_name.",
+          "description": "company_id and domain_name. Claims the name and www.<name>. A leading www. is removed first. Names already claimed by this company are returned as already_owned.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DOMAIN and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "domain.delete",
+          "module": "domain",
+          "path": "/domain/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "company_id and domain_name.",
+          "description": "company_id and domain_name. Releases the name and www.<name>. Refused while /dns still has records in that zone on this brand.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DOMAIN and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "domain.read",
+          "module": "domain",
+          "path": "/domain/",
+          "action": "read",
+          "kind": "action",
+          "summary": "company_id.",
+          "description": "company_id. Optional domain_name. Lists the names this company has claimed on this brand.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module DOMAIN and the right for the action.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        }
+      ],
+      "description": "Claims a domain name for a company on this brand. A claimed name serves the brand PUBLIC /files at https://<name>/ once DNS and hosting point at DW Alliance, and lets /dns manage records in that zone.",
+      "auth": "Required. Send session and brand. Brand must match the session. Module DOMAIN and the right for the action.",
+      "notes": "{\"refused\":[\"Names claimed by another company or brand, and names under or above a name another company or brand claimed.\",\"app.example.com, localhost, IP addresses, and .lan names.\",\"Protected platform names: app.example.com, ns1.example.com, ns2.example.com, ns3.example.com, mail.example.com, store.example.com, and every name under them.\"],\"returns\":\"domain_id, domain_name, and status for each name. Never codes or session ids.\",\"examples\":{\"create\":\"const res = await fetch('/domain/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain_name: 'example.com' }) }).then(r => r.json());\",\"read\":\"const res = await fetch('/domain/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID' }) }).then(r => r.json());\",\"delete\":\"const res = await fetch('/domain/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', domain_name: 'example.com' }) }).then(r => r.json());\"}}"
+    },
+    {
+      "name": "end_user_account_setup",
+      "path": "/end_user_account_setup/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "end_user_account_setup.flow",
+          "module": "end_user_account_setup",
+          "path": "/end_user_account_setup/",
+          "action": null,
+          "kind": "action",
+          "summary": "Customer signup for a store. Call it on the store's own domain (a domain claimed with /domain/); the store is found from the web address. No brand code is need…",
+          "description": "This module has no named actions. Read the module notes for the request flow.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "none",
+          "readOnly": false,
+          "sendsEmail": true
+        }
+      ],
+      "description": "Customer signup for a store. Call it on the store's own domain (a domain claimed with /domain/); the store is found from the web address. No brand code is needed or shown.",
+      "notes": "{\"steps\":{\"1\":\"POST {\\\"action\\\":\\\"request_code\\\",\\\"email\\\":\\\"you@example.com\\\"}. Returns id. A 6-character code is emailed (never in the response) and expires in 30 minutes.\",\"2\":\"POST {\\\"action\\\":\\\"verify\\\",\\\"id\\\":\\\"ID\\\",\\\"confirmation_id\\\":\\\"CODE\\\"}, optional \\\"remote_system\\\":\\\"YES\\\" or \\\"NO\\\" (NO when omitted; YES marks an AI agent or outside system, anything else is a 400). Creates the customer and signs them in on this domain for 30 days (HttpOnly cookie; the session id is never in the response). 5 wrong codes cancel the id.\",\"3\":\"POST {\\\"action\\\":\\\"profile\\\", ...} while signed in. Optional first_name, middle_name, last_name, remote_system (YES or NO, changes only your own person), company_name, telephone {phone_number, line_type}, shipping {line_1, line_2, line_3, city, state, zipcode, country}, billing {same fields}.\",\"status\":\"POST {\\\"action\\\":\\\"status\\\"} while signed in: what the profile has so far (the person includes remote_system).\",\"delete_account\":\"POST {\\\"action\\\":\\\"delete_account\\\",\\\"confirm_email\\\":\\\"you@example.com\\\"} while signed in (your own session only). Deletes your sign-in email, phone numbers, saved addresses and open carts (history rows kept), ends every session you have on this store, and signs you out. Orders and invoices are kept for the store's records. Refused (409) while you have an order waiting for payment: ask the store to cancel it first.\"},\"already_a_customer\":\"Sign in with /customer_session/ on the same domain instead.\",\"rules\":[\"US networks only; Tor, VPN and datacenter addresses are refused.\",\"Rate limits: 1 code per email per minute, 3 per hour, 5 signups per network per hour.\",\"Incomplete signups are deleted after 90 days.\"]}"
+    },
+    {
+      "name": "files",
+      "path": "/files/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "files.create",
+          "module": "files",
+          "path": "/files/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Needs a session with FILE CREATE or SUPER_ADMIN.",
+          "description": "Needs a session with FILE CREATE or SUPER_ADMIN. Send multipart field file, or JSON file_data as base64. Optional file_name, file_path, file_type, public_private (default PRIVATE), watermark_mode (default, on or off; default default). Returns ok, message, id.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.delete",
+          "module": "files",
+          "path": "/files/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Needs a session with FILE DELETE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with FILE DELETE or SUPER_ADMIN, and id.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.discard",
+          "module": "files",
+          "path": "/files/discard",
+          "action": null,
+          "kind": "route",
+          "summary": "Throw away a draft",
+          "description": "Deletes a draft that the person does not want. The live site does not change.",
+          "auth": "OpenAPI security: dwOAuth (files.write)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "discardDraft",
+          "method": "POST",
+          "oauthScopes": [
+            "files.write"
+          ],
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.discard_staging",
+          "module": "files",
+          "path": "/files/",
+          "action": "discard_staging",
+          "kind": "action",
+          "summary": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id. Drops the staged bytes now. The live file is unchanged (a new file that was only staged is removed).",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.draft",
+          "module": "files",
+          "path": "/files/draft",
+          "action": null,
+          "kind": "route",
+          "summary": "Save a change as a draft with a preview link",
+          "description": "Saves new content as a private draft and returns preview_url. To change an existing page, send replaces (its id) and the FULL new file in file_text, not a fragment. For a new page send file_name (and file_path for a folder). Nothing on the live site changes.",
+          "auth": "OpenAPI security: dwOAuth (files.write)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "replaces": {
+                "type": "string",
+                "description": "Id of the live file this draft replaces."
+              },
+              "file_text": {
+                "type": "string",
+                "description": "The complete new file content (text files)."
+              },
+              "file_data": {
+                "type": "string",
+                "description": "Base64 content, for images and other binary files."
+              },
+              "file_name": {
+                "type": "string",
+                "description": "e.g. index.html. Needed for a new file."
+              },
+              "file_path": {
+                "type": "string",
+                "description": "Folder, e.g. blog. Empty = top folder."
+              },
+              "file_type": {
+                "type": "string",
+                "description": "Optional; taken from the file name extension."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "createDraft",
+          "method": "POST",
+          "oauthScopes": [
+            "files.write"
+          ],
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.move",
+          "module": "files",
+          "path": "/files/",
+          "action": "move",
+          "kind": "action",
+          "summary": "Needs a session with FILE UPDATE or SUPER_ADMIN, plus path and new_path (no leading slash).",
+          "description": "Needs a session with FILE UPDATE or SUPER_ADMIN, plus path and new_path (no leading slash). Moves a single file or every file under a folder, writes 301 redirects from the old paths, and collapses any chain so earlier paths go straight to the new one. Returns ok and moved (the number of files).",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.publish",
+          "module": "files",
+          "path": "/files/publish",
+          "action": null,
+          "kind": "route",
+          "summary": "Publish a draft to the live website",
+          "description": "Makes a draft live. ONLY call this after the person has seen the preview and clearly said to publish. The earlier version stays in version history.",
+          "auth": "OpenAPI security: dwOAuth (files.write)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Draft id from createDraft or restoreVersion."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "publishDraft",
+          "method": "POST",
+          "oauthScopes": [
+            "files.write"
+          ],
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.publish_staging",
+          "module": "files",
+          "path": "/files/",
+          "action": "publish_staging",
+          "kind": "action",
+          "summary": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id of a file with staged bytes.",
+          "description": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id of a file with staged bytes. Copies staging_data into file_data, sets created to now, writes file history (UPDATE, or INSERT for a new file), clears staging and refreshes caches on every server. Refused with 409 when nothing is staged or it expired. Optional expect_md5 (see overwrite_check). Returns md5 and modified of the new live file.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.read",
+          "module": "files",
+          "path": "/files/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Needs id.",
+          "description": "Needs id. A PUBLIC file needs no session. A PRIVATE file needs a session with FILE READ, READ_PRIVATE, or SUPER_ADMIN. file_data comes back as base64; decode file_data from base64. The brand code is never returned; owner_id and owner_type only to a session on the file's brand.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.read.route",
+          "module": "files",
+          "path": "/files/read",
+          "action": null,
+          "kind": "route",
+          "summary": "Read one file",
+          "description": "Returns one file. Always read the current file before drafting a change to it. Send format text to get file_text (the page source) for HTML, CSS, JS, JSON, TXT and SVG.",
+          "auth": "OpenAPI security: dwOAuth (files.read)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "File id from searchFiles or a draft id."
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ],
+                "description": "Use text for pages and stylesheets."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "readFile",
+          "method": "POST",
+          "oauthScopes": [
+            "files.read"
+          ],
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 400,
+            "error": "id is required for read"
+          }
+        },
+        {
+          "id": "files.refresh_preview",
+          "module": "files",
+          "path": "/files/refresh_preview",
+          "action": null,
+          "kind": "route",
+          "summary": "New preview link for a draft",
+          "description": "Returns a fresh preview_url for a draft (for example when the old link expired).",
+          "auth": "OpenAPI security: dwOAuth (files.read)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "refreshPreview",
+          "method": "POST",
+          "oauthScopes": [
+            "files.read"
+          ],
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.restore",
+          "module": "files",
+          "path": "/files/restore",
+          "action": null,
+          "kind": "route",
+          "summary": "Bring back an earlier version as a draft",
+          "description": "Copies an earlier version into a new draft (with preview_url). Publish it only when the person says so.",
+          "auth": "OpenAPI security: dwOAuth (files.write)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "File id from searchFiles or a draft id."
+              },
+              "history_id": {
+                "type": "string",
+                "description": "From listVersions."
+              }
+            },
+            "required": [
+              "id",
+              "history_id"
+            ],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "restoreVersion",
+          "method": "POST",
+          "oauthScopes": [
+            "files.write"
+          ],
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.search",
+          "module": "files",
+          "path": "/files/",
+          "action": "search",
+          "kind": "action",
+          "summary": "Needs a session with FILE READ.",
+          "description": "Needs a session with FILE READ. Filters are optional: file_name, file_type, file_size, date. With none, it lists your newest files (up to limit, default 100). file_name matches a name that contains the text. file_type is exact. file_size is the exact byte count. date is the created day, YYYY-MM-DD. order is ascend or descend, or asc or desc (default descend, newest first by created). limit is optional, 1 to 100. Returns metadata only. A person only gets files they uploaded on this session brand.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.search.route",
+          "module": "files",
+          "path": "/files/search",
+          "action": null,
+          "kind": "route",
+          "summary": "List the website's files",
+          "description": "Lists files (metadata only, newest first). Start here to find the id of the page to change. Send all_owners true to see every file on the website (needs super admin). file_name matches part of a name; in_path limits to one folder (\"\" = top folder).",
+          "auth": "OpenAPI security: dwOAuth (files.read)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "all_owners": {
+                "type": "boolean",
+                "description": "true = every file on the website, not only ones this person uploaded."
+              },
+              "file_name": {
+                "type": "string",
+                "description": "Part of a file name, e.g. index or .css"
+              },
+              "in_path": {
+                "type": "string",
+                "description": "Exact folder, \"\" = top folder."
+              },
+              "file_type": {
+                "type": "string",
+                "enum": [
+                  "HTML",
+                  "CSS",
+                  "JS",
+                  "JSON",
+                  "TXT",
+                  "SVG",
+                  "JPG",
+                  "PNG",
+                  "GIF",
+                  "WEBP",
+                  "PDF",
+                  "ICO",
+                  "WOFF",
+                  "WOFF2",
+                  "MP4"
+                ]
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "searchFiles",
+          "method": "POST",
+          "oauthScopes": [
+            "files.read"
+          ],
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 401,
+            "error": "a valid session is required for search"
+          }
+        },
+        {
+          "id": "files.update",
+          "module": "files",
+          "path": "/files/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id. Sent fields replace the old ones. New file bytes replace file_data. watermark_mode (default, on or off) is the owner-mark switch only.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "files.versions",
+          "module": "files",
+          "path": "/files/versions",
+          "action": null,
+          "kind": "route",
+          "summary": "Version history of a file",
+          "description": "Earlier versions of a file, newest first. Use restoreVersion to bring one back as a draft.",
+          "auth": "OpenAPI security: dwOAuth (files.read)",
+          "requestSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "File id from searchFiles or a draft id."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "source": "openapi",
+          "operationId": "listVersions",
+          "method": "POST",
+          "oauthScopes": [
+            "files.read"
+          ],
+          "readOnly": true,
+          "sendsEmail": false,
+          "live": {
+            "status": 400,
+            "error": "id is required for versions"
+          }
+        },
+        {
+          "id": "markup.request",
+          "module": "files",
+          "path": "/markup/request/",
+          "action": null,
+          "kind": "route",
+          "summary": "One \"Suggest an edit\" request",
+          "auth": "OpenAPI security: dwOAuth (markup.read)",
+          "source": "openapi",
+          "operationId": "getEditRequest",
+          "method": "GET",
+          "oauthScopes": [
+            "markup.read"
+          ],
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "markup.requests",
+          "module": "files",
+          "path": "/markup/requests/",
+          "action": null,
+          "kind": "route",
+          "summary": "List \"Suggest an edit\" requests",
+          "description": "Change requests people sent from the website with #suggest-edit: the page, their note, the elements they marked, and a screenshot link. Newest first.",
+          "auth": "OpenAPI security: dwOAuth (markup.read)",
+          "source": "openapi",
+          "operationId": "listEditRequests",
+          "method": "GET",
+          "oauthScopes": [
+            "markup.read"
+          ],
+          "readOnly": true,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Send the session id as JSON field session or as cookie session.",
+      "notes": "{\"staging\":{\"what\":\"Preview before publishing. Upload with staging: true (or target: \\\"staging\\\") and the bytes go to the file's staging_data; the live file_data is not touched and nothing is written to file history.\",\"create\":\"create with staging and file_name (+ file_path): if a file already exists at that name and folder, the bytes are staged on it (needs FILE UPDATE; staged_on_existing true). Otherwise a new PUBLIC placeholder row is made (public_private may be sent) that answers 404 to the public until published.\",\"update\":\"update with id, staging and new bytes only (file, file_data or file_text). Other fields cannot be changed in the same call.\",\"preview\":\"Open the file's normal URL while signed in with FILE access on the brand (cookie session, or the site sign-in cookie on the brand's own domain): you get the staged version (X-DW-Preview: staging, Cache-Control: no-store). Everyone else gets the live file. Linked CSS, JS and images that are staged show staged too, so a multi-file change previews together.\",\"disk\":\"While a file is staged, no server writes it to disk or to the page cache; the live file is sent straight from the database.\",\"expiry\":\"Staged bytes are removed 10 minutes after staging_created (each new staging upload restarts the 10 minutes). A cleaner runs every 5 seconds on each server and pages also purge expired staging.\",\"publish\":\"publish_staging with id makes the staged bytes live (see actions).\",\"read\":\"read and search show has_staging, staging_created, staging_expires and staging_size. read with staging true returns the staged bytes (FILE READ on the brand).\"},\"chatgpt_editor\":{\"auth\":\"Instead of a session you may send Authorization: Bearer <access token> from DW Alliance OAuth (/oauth/authorize/, /oauth/token/). Same rights as the person who connected it. Spec: /openapi/files.json\",\"draft\":\"FILE CREATE. New content as a PRIVATE draft: file_text (text files) or file_data (base64) or multipart file, plus file_name/file_path, or replaces (a live file id; found by name and folder when omitted). Returns id and preview_url. Nothing goes live.\",\"publish\":\"FILE UPDATE. id of a draft. The replaced file gets the draft content and becomes PUBLIC (earlier version kept in history), or a new draft becomes PUBLIC. Optional expect_md5 (see overwrite_check). Returns live_url, md5, modified.\",\"preview\":\"FILE READ. id of a draft. A fresh preview_url.\",\"discard\":\"FILE UPDATE. id of a draft. Deletes the draft only.\",\"versions\":\"FILE READ. id. Earlier versions from file history.\",\"restore\":\"FILE CREATE. id and history_id. That version comes back as a draft to preview and publish.\",\"read format\":\"read with format text returns file_text (UTF-8) instead of base64 file_data for HTML, CSS, JS, JSON, TXT and SVG.\",\"search options\":\"all_owners true lists every file on the brand (SUPER_ADMIN or FILE READ_PRIVATE). in_path limits to one folder (exact, \\\"\\\" = top folder).\"},\"created\":\"created is database server time; created_utc_offset in read and search answers gives its offset from UTC, e.g. -08:00.\",\"file_types\":[\"JPG\",\"PNG\",\"GIF\",\"WEBP\",\"SVG\",\"HTML\",\"CSS\",\"JS\",\"JSON\",\"PDF\",\"TXT\",\"ICO\",\"WOFF\",\"WOFF2\",\"MP4\"],\"overwrite_check\":{\"md5\":\"Every file record from read and search has md5: the hex md5 of the live file bytes (the same bytes read returns, decoded from base64). null for a placeholder that is only staged and has no live content.\",\"modified\":\"ISO 8601 UTC time of the last live change, e.g. 2026-11-25T16:09:52Z: the later of created and the…",
+      "oauth": {
+        "authorizationUrl": "https://app.example.com/oauth/authorize/",
+        "tokenUrl": "https://app.example.com/oauth/token/",
+        "scopes": {
+          "files.read": "See website files and version history",
+          "files.write": "Make drafts and publish when the person says so",
+          "markup.read": "Read Suggest-an-edit requests",
+          "affiliate:join": "Join the affiliate program, manage your channels, see your referrals and commissions, email you your link",
+          "affiliate:manage": "Staff: manage the affiliate program (rates, settings, transfer requests)",
+          "affiliate:transfer": "Staff: approve or reject affiliate transfer requests"
+        }
+      }
+    },
+    {
+      "name": "link_tree",
+      "path": "/link_tree/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "link_tree.create",
+          "module": "link_tree",
+          "path": "/link_tree/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Needs a session with FILE CREATE or SUPER_ADMIN, plus path and target.",
+          "description": "Needs a session with FILE CREATE or SUPER_ADMIN, plus path and target. target is a same-brand path or an http(s) URL. Optional status 301 or 302 (default 301). Refused if a file already lives at path (the real file wins). Existing redirects that targeted path are collapsed onto the new target. Returns ok and entry.",
+          "auth": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "link_tree.delete",
+          "module": "link_tree",
+          "path": "/link_tree/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Needs a session with FILE DELETE or SUPER_ADMIN, and id or path.",
+          "description": "Needs a session with FILE DELETE or SUPER_ADMIN, and id or path. Removes that row only. It does not delete the file.",
+          "auth": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "link_tree.list",
+          "module": "link_tree",
+          "path": "/link_tree/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Needs a session with FILE READ or SUPER_ADMIN.",
+          "description": "Needs a session with FILE READ or SUPER_ADMIN. Lists this brand's redirects. Optional path is a prefix filter. include_live true also returns live path registrations (target is empty). Optional limit, 1 to 500, default 100. Returns ok and entries.",
+          "auth": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "link_tree.read",
+          "module": "link_tree",
+          "path": "/link_tree/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Needs a session with FILE READ or SUPER_ADMIN, and id or path.",
+          "description": "Needs a session with FILE READ or SUPER_ADMIN, and id or path. Returns ok and entry.",
+          "auth": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "link_tree.update",
+          "module": "link_tree",
+          "path": "/link_tree/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id or path.",
+          "description": "Needs a session with FILE UPDATE or SUPER_ADMIN, and id or path. Sent fields replace the old ones (target, status, and/or a new path). Returns ok and entry.",
+          "auth": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Send the session id as JSON field session or as cookie session. The session id is never returned.",
+      "notes": "{\"notes\":\"/files create, update, delete and move maintain this table automatically: every uploaded path is registered; a rename or move writes a 301 from the old path to the new one and collapses chains; a delete drops the live registration and does not create a redirect. 404.php looks up a missing path and sends the row's status (301 or 302). Manual rows are for extra redirects, including to an http(s) URL.\",\"status\":[301,302]}"
+    },
+    {
+      "name": "note_files",
+      "path": "/note_files/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "note_files.create",
+          "module": "note_files",
+          "path": "/note_files/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Needs a session with NOTE CREATE or SUPER_ADMIN.",
+          "description": "Needs a session with NOTE CREATE or SUPER_ADMIN. note_id and file_id are required; both must be yours on this brand. The same note_id + file_id pair can only be linked once. Returns ok, message, id.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "note_files.delete",
+          "module": "note_files",
+          "path": "/note_files/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Needs a session with NOTE DELETE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with NOTE DELETE or SUPER_ADMIN, and id. Removes only the link, not the note or file.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "note_files.read",
+          "module": "note_files",
+          "path": "/note_files/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Needs a session with NOTE READ or SUPER_ADMIN, and id.",
+          "description": "Needs a session with NOTE READ or SUPER_ADMIN, and id.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "note_files.search",
+          "module": "note_files",
+          "path": "/note_files/",
+          "action": "search",
+          "kind": "action",
+          "summary": "Needs a session with NOTE READ.",
+          "description": "Needs a session with NOTE READ. Filters are optional: note_id, file_id (exact). order is ascend or descend, or asc or desc (default descend by created). limit 1 to 100, default 100.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "note_files.update",
+          "module": "note_files",
+          "path": "/note_files/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Needs a session with NOTE UPDATE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with NOTE UPDATE or SUPER_ADMIN, and id. Optional note_id and/or file_id, checked the same way as create.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Send the session id as JSON field session or as cookie session.",
+      "notes": "{\"scope\":\"A person only sees and changes their own links on this session brand.\"}"
+    },
+    {
+      "name": "notes",
+      "path": "/notes/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "notes.create",
+          "module": "notes",
+          "path": "/notes/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Needs a session with NOTE CREATE or SUPER_ADMIN.",
+          "description": "Needs a session with NOTE CREATE or SUPER_ADMIN. note is required; gps is optional. Returns ok, message, id.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "notes.delete",
+          "module": "notes",
+          "path": "/notes/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Needs a session with NOTE DELETE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with NOTE DELETE or SUPER_ADMIN, and id. Also removes the note_files links for that note.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "notes.read",
+          "module": "notes",
+          "path": "/notes/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Needs a session with NOTE READ or SUPER_ADMIN, and id.",
+          "description": "Needs a session with NOTE READ or SUPER_ADMIN, and id.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "notes.search",
+          "module": "notes",
+          "path": "/notes/",
+          "action": "search",
+          "kind": "action",
+          "summary": "Needs a session with NOTE READ.",
+          "description": "Needs a session with NOTE READ. Filters are optional: note (contains), date (YYYY-MM-DD). order is ascend or descend, or asc or desc (default descend by created). limit 1 to 100, default 100.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "notes.update",
+          "module": "notes",
+          "path": "/notes/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Needs a session with NOTE UPDATE or SUPER_ADMIN, and id.",
+          "description": "Needs a session with NOTE UPDATE or SUPER_ADMIN, and id. Sent note and gps replace the old ones.",
+          "auth": "Send the session id as JSON field session or as cookie session.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Send the session id as JSON field session or as cookie session.",
+      "notes": "{\"scope\":\"A person only sees and changes their own notes on this session brand.\"}"
+    },
+    {
+      "name": "permissions",
+      "path": "/permissions/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "permissions.grant_affiliate",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "grant_affiliate",
+          "kind": "action",
+          "summary": "email.",
+          "description": "email. Brand-wide AFFILIATE (READ/CREATE/UPDATE/DELETE). Super admins already manage the program.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.grant_editor",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "grant_editor",
+          "kind": "action",
+          "summary": "domain, email.",
+          "description": "domain, email. Person must already exist on this brand with an email row. Grants EDITOR for that domain only.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.grant_super_admin",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "grant_super_admin",
+          "kind": "action",
+          "summary": "email.",
+          "description": "email. Brand-wide SUPER_ADMIN (LOGIN/SUPER_ADMIN). Refreshes session.rights.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.grant_tasks",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "grant_tasks",
+          "kind": "action",
+          "summary": "email.",
+          "description": "email. Brand-wide TASK, TEAM and EMPLOYEE (CREATE/READ/UPDATE/DELETE): tasks, teams and employees (refs #100). Super admins already have them.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.list",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Domains of the brand with editor_enabled, editors per domain, super_admins, affiliate_managers, and affiliate_gate.",
+          "description": "Domains of the brand with editor_enabled, editors per domain, super_admins, affiliate_managers, and affiliate_gate. No codes returned.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.revoke_affiliate",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "revoke_affiliate",
+          "kind": "action",
+          "summary": "email.",
+          "description": "email. Removes the AFFILIATE permission only.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.revoke_editor",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "revoke_editor",
+          "kind": "action",
+          "summary": "domain, email.",
+          "description": "domain, email.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.revoke_super_admin",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "revoke_super_admin",
+          "kind": "action",
+          "summary": "email.",
+          "description": "email. Refuses if it would remove the last SUPER_ADMIN.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.revoke_tasks",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "revoke_tasks",
+          "kind": "action",
+          "summary": "email.",
+          "description": "email. Removes TASK, TEAM and EMPLOYEE only.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.set_banner_style",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "set_banner_style",
+          "kind": "action",
+          "summary": "domain, style: A (full-width bar fixed to the bottom of the screen, default), B (slimmer bar, also fixed to the bottom) or C (corner badge, also fixed).",
+          "description": "domain, style: A (full-width bar fixed to the bottom of the screen, default), B (slimmer bar, also fixed to the bottom) or C (corner badge, also fixed). All three stay on screen while visitors scroll and cannot be dismissed. Only the No Banner upgrade removes it.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.set_editor_enabled",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "set_editor_enabled",
+          "kind": "action",
+          "summary": "domain (domain_name), enabled (true/false).",
+          "description": "domain (domain_name), enabled (true/false). Per-domain editor switch; off by default.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "permissions.set_watermark",
+          "module": "permissions",
+          "path": "/permissions/",
+          "action": "set_watermark",
+          "kind": "action",
+          "summary": "domain; optional watermark_mode (default, on or off) and owner-mark style (kind text|image, text, image_file_id, position, size, opacity, color, angle).",
+          "description": "domain; optional watermark_mode (default, on or off) and owner-mark style (kind text|image, text, image_file_id, position, size, opacity, color, angle). File-level off still wins for the owner mark. The DW promo mark on a free site cannot be turned off here.",
+          "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Optional for scripts. Otherwise magic-link __Host-dw_s (or session cookie). Brand may be omitted when it matches the session. Caller must be SUPER_ADMIN. Cookie writes need same-origin.",
+      "notes": "{\"notes\":[\"EDITOR is per domain; SUPER_ADMIN can edit every domain of the brand and is the only role that can change these settings.\",\"markup.json brands remain a fallback when no domain_setting row exists, so existing sites keep working.\",\"Suggested edits are emailed to all SUPER_ADMIN addresses on the brand; if none, the legacy alert_to is used.\",\"Admin UI: GET /permissions/ (HTML). Uses the magic-link __Host-dw_s cookie (credentials include); never paste a session id into the page.\",\"Cookie-authenticated writes require same-origin (Sec-Fetch-Site or Origin), matching /session/logout. Scripts may still pass session in JSON.\",\"brand may be omitted when it matches the signed-in session brand.\"],\"examples\":{\"list_cookie\":\"await fetch('/permissions/',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})}).then(r=>r.json())\",\"list_script\":\"await fetch('/permissions/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',session:'SESSION_ID',brand:'BRANDCODE'})}).then(r=>r.json())\",\"set_editor_enabled\":\"await fetch('/permissions/',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'set_editor_enabled',domain:'example.com',enabled:true})}).then(r=>r.json())\",\"grant_editor\":\"await fetch('/permissions/',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'grant_editor',domain:'example.com',email:'editor@example.com'})}).then(r=>r.json())\"}}"
+    },
+    {
+      "name": "relation",
+      "path": "/relation/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "relation.create",
+          "module": "relation",
+          "path": "/relation/",
+          "action": "create",
+          "kind": "action",
+          "summary": "person_id, company_id.",
+          "description": "person_id, company_id. Writes one relation row and a relation_history INSERT.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "relation.delete",
+          "module": "relation",
+          "path": "/relation/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "id.",
+          "description": "id. Archives the row, then deletes it.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "relation.read",
+          "module": "relation",
+          "path": "/relation/",
+          "action": "read",
+          "kind": "action",
+          "summary": "id, or person_id, or company_id.",
+          "description": "id, or person_id, or company_id. Returns relation rows for this brand.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "relation.update",
+          "module": "relation",
+          "path": "/relation/",
+          "action": "update",
+          "kind": "action",
+          "summary": "id, and person_id and/or company_id.",
+          "description": "id, and person_id and/or company_id. Archives the old row, then updates.",
+          "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+      "notes": "{\"note\":\"Person and company CRUD is /crm, not /relation.\",\"examples\":{\"create\":\"const res = await fetch('/relation/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', session: 'SESSION_ID', brand: 'BRANDCODE', person_id: 'PERSON_ID', company_id: 'COMPANY_ID' }) }).then(r => r.json());\",\"update\":\"const res = await fetch('/relation/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update', session: 'SESSION_ID', brand: 'BRANDCODE', id: 'RELATION_ID', company_id: 'COMPANY_ID' }) }).then(r => r.json());\",\"delete\":\"const res = await fetch('/relation/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', session: 'SESSION_ID', brand: 'BRANDCODE', id: 'RELATION_ID' }) }).then(r => r.json());\",\"read\":\"const res = await fetch('/relation/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read', session: 'SESSION_ID', brand: 'BRANDCODE', person_id: 'PERSON_ID' }) }).then(r => r.json());\"}}"
+    },
+    {
+      "name": "session",
+      "path": "/session/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "session.get_permissions",
+          "module": "session",
+          "path": "/session/",
+          "action": "get_permissions",
+          "kind": "action",
+          "summary": "POST {action:\"get_permissions\", session, brand or domain}.",
+          "description": "POST {action:\"get_permissions\", session, brand or domain}. Session may also come from the session cookie, or from __Host-dw_s on a customer domain. The session must be valid and hold rights for that brand (a domain is resolved to its brand). Returns the brand, optional domain, super_admin, and rights grouped by module. The session id is never returned. An empty body or a missing action still starts a sign-in as before.",
+          "auth": "No session needed.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "none",
+          "readOnly": true,
+          "sendsEmail": false
+        }
+      ],
+      "auth": "No session needed.",
+      "notes": "{\"required\":[\"email\",\"brand\"],\"flow\":[\"POST email and brand (the brand code, up to 10 characters).\",\"If that email belongs to a person on that brand, a session id is created and emailed.\",\"The response is ok and mailed only. The id is only in the email. Rights are stored, not returned.\"]}"
+    },
+    {
+      "name": "store",
+      "path": "/store/",
+      "helpStatus": "json",
+      "operations": [
+        {
+          "id": "store.banner.read",
+          "module": "store/banner",
+          "path": "/store/banner/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ).",
+          "description": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ). Global banner_default / banner_style and each brand's banner_mode / banner_style, plus whether the site currently shows the banner.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.banner.update_brand",
+          "module": "store/banner",
+          "path": "/store/banner/",
+          "action": "update_brand",
+          "kind": "action",
+          "summary": "Staff (SUPER_ADMIN or STORE UPDATE).",
+          "description": "Staff (SUPER_ADMIN or STORE UPDATE). brand (the brand code) or domain, plus banner_mode default|on|off and/or banner_style default|A|B|C. Written to brand (history in brand_history). DW Alliance LLC seller brand cannot be turned on (those sites never show the banner).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.banner.update_global",
+          "module": "store/banner",
+          "path": "/store/banner/",
+          "action": "update_global",
+          "kind": "action",
+          "summary": "Staff (SUPER_ADMIN or STORE UPDATE).",
+          "description": "Staff (SUPER_ADMIN or STORE UPDATE). banner_default on|off; optional banner_style A, B or C; optional watermark_default on|off (owner-mark global default, refs #51). Written to app_setting (history in app_setting_history). After banner_default is first written, the DB is the tenant source of truth for the HTML banner. watermark_default is independent: it does not hide the DW promo mark on a free site.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.cart.add",
+          "module": "store/cart",
+          "path": "/store/cart/",
+          "action": "add",
+          "kind": "action",
+          "summary": "Public or customer.",
+          "description": "Public or customer. variant_id, quantity (1-999); optional cart_id, notes, company_id. For an upgrade such as No Banner also target_domain (the site it is for, e.g. \"example.com\"; you must be a SUPER_ADMIN of that site; one site per cart line); quantity = billing periods (1-12). Without cart_id a new cart is made and its server-generated cart_id is returned. One line per variant: adding again raises the quantity.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.cart.delete",
+          "module": "store/cart",
+          "path": "/store/cart/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "cart_id.",
+          "description": "cart_id. Not once it has been checked out.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.cart.mine",
+          "module": "store/cart",
+          "path": "/store/cart/",
+          "action": "mine",
+          "kind": "action",
+          "summary": "Customer.",
+          "description": "Customer. Carts of the signed-in customer.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.cart.read",
+          "module": "store/cart",
+          "path": "/store/cart/",
+          "action": "read",
+          "kind": "action",
+          "summary": "cart_id.",
+          "description": "cart_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.cart.remove",
+          "module": "store/cart",
+          "path": "/store/cart/",
+          "action": "remove",
+          "kind": "action",
+          "summary": "cart_id, variant_id (or item_id).",
+          "description": "cart_id, variant_id (or item_id).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.cart.update",
+          "module": "store/cart",
+          "path": "/store/cart/",
+          "action": "update",
+          "kind": "action",
+          "summary": "cart_id, variant_id (or item_id), quantity (0 removes the line).",
+          "description": "cart_id, variant_id (or item_id), quantity (0 removes the line).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.checkout.checkout",
+          "module": "store/checkout",
+          "path": "/store/checkout/",
+          "action": "checkout",
+          "kind": "action",
+          "summary": "Customer.",
+          "description": "Customer. cart_id, shipping_address_id (one of your /address/ addresses); optional billing_address_id (default: the shipping address). Creates a PENDING invoice with invoice.cart_id set, order lines (product_id + variant_id + price), flat-rate shipping, Hawaii GET for HI shipping addresses, and one SHIPPING and one BILLING address copy. Tracked stock comes off now. No payment is taken: the store contacts the customer to arrange payment. Emails a confirmation to the customer and a copy to the store.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.checkout.quote",
+          "module": "store/checkout",
+          "path": "/store/checkout/",
+          "action": "quote",
+          "kind": "action",
+          "summary": "Public or customer.",
+          "description": "Public or customer. cart_id plus shipping_address_id (signed-in customer) or state (estimate, e.g. \"HI\"). Subtotal, flat-rate shipping, Hawaii GET and total, computed exactly as checkout will. Nothing is saved.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.cancel",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "cancel",
+          "kind": "action",
+          "summary": "Staff (STORE UPDATE).",
+          "description": "Staff (STORE UPDATE). domain; optional entitlement (only that add-on; default every type). No renewal: the site keeps No Banner (and any add-on) until the end of the period already paid (no grace), then it ends. No-end grants end now. Also cancels a linked PayPal subscription when there is one. Never refunds: the 30-day money-back guarantee runs only on the owner's cancel_mine or a cancel made in PayPal.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.cancel_mine",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "cancel_mine",
+          "kind": "action",
+          "summary": "Customer (site owner).",
+          "description": "Customer (site owner). domain; optional entitlement (no_banner, store or watermark: cancel just that one; default every subscription on the site). Cancels every subscription on a site you own and its PayPal subscription. 30-day money-back guarantee: within 30 days of the first payment ever made for that product (by you or for that site, once only) every grant the subscription paid for ends now and everything paid under it is refunded through PayPal (Hawaii GET included). After 30 days the grant runs to paid_through with no extra grace and nothing is refunded. Refunds are made only through the platform the customer paid with (PayPal): a temporary PayPal error is retried automatically (3 tries, same PayPal-Request-Id); if PayPal still cannot refund, no refund is given (no manual refund), the cancel and revoke stand, the invoice becomes REFUND_FAILED and an information-only alert is sent.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.cancel_preview",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "cancel_preview",
+          "kind": "action",
+          "summary": "Customer (site owner).",
+          "description": "Customer (site owner). domain. What cancel_mine would do: each subscription, its first payment, whether the money-back window is open and when it ends.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.features",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "features",
+          "kind": "action",
+          "summary": "Staff (any brand).",
+          "description": "Staff (any brand). Paid add-ons for your brand (store = Shopping cart, watermark = Watermarks): allowed, state (seller, subscribed, not_enforced, grace, required), price and a prefilled subscribe link.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.grant",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "grant",
+          "kind": "action",
+          "summary": "Staff (STORE CREATE).",
+          "description": "Staff (STORE CREATE). domain; optional entitlement (no_banner, store or watermark; default no_banner), months or years (a paid-style period starting at the end of the current one), otherwise no end date; note. Free grants are allowed.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.list",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ).",
+          "description": "Staff (DW Alliance LLC store: SUPER_ADMIN or STORE READ). Optional domain, status (ACTIVE, CANCELLED, REVOKED), entitlement (no_banner, store or watermark; default no_banner).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.mine",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "mine",
+          "kind": "action",
+          "summary": "Customer (site owner).",
+          "description": "Customer (site owner). domain. Your No Banner grants and subscription status for that site.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.my_sites",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "my_sites",
+          "kind": "action",
+          "summary": "Customer.",
+          "description": "Customer. DW Alliance sites you own (your sign-in email is a SUPER_ADMIN email of the site), with what each has active now. Site names only.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.revoke",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "revoke",
+          "kind": "action",
+          "summary": "Staff (STORE UPDATE).",
+          "description": "Staff (STORE UPDATE). entitlement_id. Ends it now: the banner comes back on the next request.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.entitlement.status",
+          "module": "store/entitlement",
+          "path": "/store/entitlement/",
+          "action": "status",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. domain; optional entitlement (default no_banner). no_banner: whether the site shows the DW banner now, and until when it is hidden. store / watermark: the add-on gate for that site's brand.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.adjust",
+          "module": "store/inventory",
+          "path": "/store/inventory/",
+          "action": "adjust",
+          "kind": "action",
+          "summary": "Staff (STORE UPDATE).",
+          "description": "Staff (STORE UPDATE). variant_id or product_id, and either quantity (signed, not 0: -2 takes two off) or counted (what is physically there; the difference is recorded). Optional location_id/company_id, notes, reference_type, reference_id. Inserts an adjustment movement; never overwrites a quantity. Refused if it would take a location below 0.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.balances.list",
+          "module": "store/inventory/balances",
+          "path": "/store/inventory/balances/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Staff (STORE READ).",
+          "description": "Staff (STORE READ). company_id (required unless brand-wide); optional location_id, product_id. The cached on_hand / reserved / available per product, variant and location.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.locations.create",
+          "module": "store/inventory/locations",
+          "path": "/store/inventory/locations/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff (STORE CREATE).",
+          "description": "Staff (STORE CREATE). company_id, name; optional type (store, warehouse, supplier, virtual, other; default store), is_default (true makes it the default).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.locations.list",
+          "module": "store/inventory/locations",
+          "path": "/store/inventory/locations/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Staff (STORE READ).",
+          "description": "Staff (STORE READ). company_id; optional include_inactive (true). A store gets a default location \"Main\" the first time one is needed.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.locations.update",
+          "module": "store/inventory/locations",
+          "path": "/store/inventory/locations/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff (STORE UPDATE).",
+          "description": "Staff (STORE UPDATE). location_id plus name, type, is_active or is_default. The default location cannot be deactivated (make another one the default first).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.movements.list",
+          "module": "store/inventory/movements",
+          "path": "/store/inventory/movements/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Staff (STORE READ).",
+          "description": "Staff (STORE READ). company_id (required unless you have brand-wide rights); optional variant_id, product_id, location_id, movement_type, reference_type, reference_id, limit (1-500, default 100), offset. Newest first.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.rebuild",
+          "module": "store/inventory",
+          "path": "/store/inventory/",
+          "action": "rebuild",
+          "kind": "action",
+          "summary": "Staff (STORE UPDATE brand-wide, or for company_id).",
+          "description": "Staff (STORE UPDATE brand-wide, or for company_id). Recomputes inventory_balance from inventory_movement and reports any differences it fixed.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.receive",
+          "module": "store/inventory",
+          "path": "/store/inventory/",
+          "action": "receive",
+          "kind": "action",
+          "summary": "Staff (STORE UPDATE for the store).",
+          "description": "Staff (STORE UPDATE for the store). variant_id or product_id (default variant), quantity (1+); optional location_id (default: the store's default location; company_id picks the store when the product has several), unit_cost (USD, e.g. \"4.25\"), reference_type, reference_id, notes, lot_id, serial, bin. Inserts a receipt movement.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.inventory.stock",
+          "module": "store/inventory",
+          "path": "/store/inventory/",
+          "action": "stock",
+          "kind": "action",
+          "summary": "Staff (STORE READ).",
+          "description": "Staff (STORE READ). variant_id or product_id; optional company_id. Per location: on_hand, reserved, available (on_hand - reserved), plus totals.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.list",
+          "module": "store/invoice",
+          "path": "/store/invoice/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Customer: own invoices.",
+          "description": "Customer: own invoices. Staff: optional company_id, status.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.create",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "create",
+          "kind": "action",
+          "summary": "invoice_id, amount (USD, e.g.",
+          "description": "invoice_id, amount (USD, e.g. \"19.99\"), method CARD, PAYPAL, CASH or OTHER. Customer: CARD or PAYPAL, recorded PENDING (payment provider not connected yet). Staff: records a COMPLETED payment by default, or status PENDING; optional provider_ref.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.list",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Customer (own) or staff.",
+          "description": "Customer (own) or staff. invoice_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.paypal_capture",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "paypal_capture",
+          "kind": "action",
+          "summary": "Customer.",
+          "description": "Customer. invoice_id, paypal_order_id. Same switch as paypal_start.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.paypal_quote",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "paypal_quote",
+          "kind": "action",
+          "summary": "Customer (site owner).",
+          "description": "Customer (site owner). Same inputs as paypal_subscribe (variant_id, domain, shipping_address_id). Price, Hawaii GET and total exactly as paypal_subscribe will charge, plus whether the 30-day money-back guarantee applies. Nothing is saved and PayPal is not called.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.paypal_start",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "paypal_start",
+          "kind": "action",
+          "summary": "Customer.",
+          "description": "Customer. invoice_id. One-time Orders v2. Answers 501 until store.json paypal.enabled and the store's paypal_enabled flag are both on.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.paypal_subscribe",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "paypal_subscribe",
+          "kind": "action",
+          "summary": "Customer (site owner).",
+          "description": "Customer (site owner). variant_id, domain (the covered site), shipping_address_id (Hawaii GET is computed from this address). Optional billing_address_id. Creates a PENDING invoice (qty 1) and a PayPal subscription with custom_id set to the invoice and site. Returns approve_url. If the plan has no tax, Hawaii GET is added as a per-subscription plan price override.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.paypal_subscription_client",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "paypal_subscription_client",
+          "kind": "action",
+          "summary": "Public once PayPal is on.",
+          "description": "Public once PayPal is on. Returns the public client id (never the secret) for the JS SDK (vault=true&intent=subscription).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.payment.update",
+          "module": "store/invoice/payment",
+          "path": "/store/invoice/payment/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. payment_id, status COMPLETED, FAILED or REFUNDED; optional provider_ref.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.read",
+          "module": "store/invoice",
+          "path": "/store/invoice/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Customer (own) or staff.",
+          "description": "Customer (own) or staff. invoice_id. With lines, addresses, payments and shipments.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.invoice.update",
+          "module": "store/invoice",
+          "path": "/store/invoice/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. invoice_id plus tax, shipping (recomputes total) or status (PENDING, VOIDED, REFUNDED). PAID is set by payments.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.paypal_webhook.notify",
+          "module": "store/paypal_webhook",
+          "path": "/store/paypal_webhook/",
+          "action": "notify",
+          "kind": "action",
+          "summary": "PayPal only.",
+          "description": "PayPal only. Every event is verified with /v1/notifications/verify-webhook-signature. Unverified events are rejected. Idempotent by event id. Maps billing and sale events onto brand_entitlement.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.categories.create",
+          "module": "store/product/categories",
+          "path": "/store/product/categories/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. company_id, name; optional parent_id (same company), position, description (JSON object).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.categories.delete",
+          "module": "store/product/categories",
+          "path": "/store/product/categories/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. category_id (no child categories). Removes its product links.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.categories.link",
+          "module": "store/product/categories",
+          "path": "/store/product/categories/",
+          "action": "link",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. category_id, product_id; optional variant_id (default: first variant), position. The product must be claimed by the category's company.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.categories.unlink",
+          "module": "store/product/categories",
+          "path": "/store/product/categories/",
+          "action": "unlink",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_category_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.categories.update",
+          "module": "store/product/categories",
+          "path": "/store/product/categories/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. category_id plus name, parent_id, position, description.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.claim",
+          "module": "store/product",
+          "path": "/store/product/",
+          "action": "claim",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_id, company_id. Another company on the brand claims the product (product_company).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.create",
+          "module": "store/product",
+          "path": "/store/product/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. company_id, name, price; optional slug, active (default true), variant_name (default \"Default\"), variant_price, stock, description. Creates the product, its company claim and a default variant in one transaction. DW Alliance LLC store only: entitlements (\"no_banner\") plus variant_billing_interval (MONTH or YEAR) and variant_billing_interval_count.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.delete",
+          "module": "store/product",
+          "path": "/store/product/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_id. Refused once the product is in a cart or an order (set active false instead).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.description.create",
+          "module": "store/product/description",
+          "path": "/store/product/description/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_id, description; optional used_location (default \"main\"; one description per location).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.description.delete",
+          "module": "store/product/description",
+          "path": "/store/product/description/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. description_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.description.update",
+          "module": "store/product/description",
+          "path": "/store/product/description/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. description_id plus description or used_location.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.images.create",
+          "module": "store/product/images",
+          "path": "/store/product/images/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. id_type PRODUCT, PRODUCT_VARIANT or CATEGORY, associated_id, file_id (a /files file on the brand); optional position, description (JSON object).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.images.delete",
+          "module": "store/product/images",
+          "path": "/store/product/images/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. image_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.images.update",
+          "module": "store/product/images",
+          "path": "/store/product/images/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. image_id plus file_id, position or description.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.unclaim",
+          "module": "store/product",
+          "path": "/store/product/",
+          "action": "unclaim",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_id, company_id. The last claim cannot be removed.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.update",
+          "module": "store/product",
+          "path": "/store/product/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_id plus name, slug, price, active or entitlements (\"no_banner\", or \"\" to clear; DW Alliance LLC store only).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.variants.create",
+          "module": "store/product/variants",
+          "path": "/store/product/variants/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. product_id, name; optional price (blank = product price), stock (blank = not tracked), position, description (JSON object), billing_interval (NONE, MONTH, YEAR), billing_interval_count (1-12; MONTH/YEAR on the DW Alliance LLC store only) and paypal_plan_id (P-… sandbox/live plan id).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.variants.delete",
+          "module": "store/product/variants",
+          "path": "/store/product/variants/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. variant_id. Not the last variant, and not once in a cart or an order.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.variants.list",
+          "module": "store/product/variants",
+          "path": "/store/product/variants/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Public.",
+          "description": "Public. product_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.product.variants.update",
+          "module": "store/product/variants",
+          "path": "/store/product/variants/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. variant_id plus fields, including paypal_plan_id (empty clears it).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.products.categories.list",
+          "module": "store/products/categories",
+          "path": "/store/products/categories/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Public.",
+          "description": "Public. Optional company_id. Categories of the store.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.products.list",
+          "module": "store/products",
+          "path": "/store/products/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Public.",
+          "description": "Public. Optional company_id, category_id, limit (1-100), offset. Active products with price and default variant.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.products.read",
+          "module": "store/products",
+          "path": "/store/products/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Public.",
+          "description": "Public. product_id or slug. Product with variants, descriptions, images, categories and claiming companies.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.search.search",
+          "module": "store/search",
+          "path": "/store/search/",
+          "action": "search",
+          "kind": "action",
+          "summary": "Public.",
+          "description": "Public. q (2+ characters). Active products whose name or description contains q.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.settings.read",
+          "module": "store/settings",
+          "path": "/store/settings/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. company_id. Effective store settings: defaults from store.json with this company's overrides.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.settings.update",
+          "module": "store/settings",
+          "path": "/store/settings/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff (SUPER_ADMIN or STORE UPDATE).",
+          "description": "Staff (SUPER_ADMIN or STORE UPDATE). company_id plus any of shipping_flat, free_shipping_over, hi_get_rate (percent, e.g. \"4.712\"), tax_shipping (true/false), store_email, paypal_enabled (true/false; also requires store.json paypal.enabled). Send null to go back to the default.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.shipment.create",
+          "module": "store/shipment",
+          "path": "/store/shipment/",
+          "action": "create",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. invoice_id, items [{invoice_product_id, quantity}]; optional carrier, service, tracking_number, tracking_url, shipping_cost, status. Ships to the order's SHIPPING address copy. Several shipments per order are fine; quantities cannot exceed what was ordered.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.shipment.delete",
+          "module": "store/shipment",
+          "path": "/store/shipment/",
+          "action": "delete",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. shipment_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.shipment.list",
+          "module": "store/shipment",
+          "path": "/store/shipment/",
+          "action": "list",
+          "kind": "action",
+          "summary": "Customer (own) or staff.",
+          "description": "Customer (own) or staff. invoice_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.shipment.read",
+          "module": "store/shipment",
+          "path": "/store/shipment/",
+          "action": "read",
+          "kind": "action",
+          "summary": "Customer (own) or staff.",
+          "description": "Customer (own) or staff. shipment_id.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.shipment.update",
+          "module": "store/shipment",
+          "path": "/store/shipment/",
+          "action": "update",
+          "kind": "action",
+          "summary": "Staff.",
+          "description": "Staff. shipment_id plus carrier, service, tracking_number, tracking_url, shipping_cost or status (PENDING, LABEL_CREATED, SHIPPED, IN_TRANSIT, DELIVERED, RETURNED, CANCELLED).",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": false,
+          "sendsEmail": false
+        },
+        {
+          "id": "store.subscription_return.status",
+          "module": "store/subscription_return",
+          "path": "/store/subscription_return/",
+          "action": "status",
+          "kind": "action",
+          "summary": "Public or customer.",
+          "description": "Public or customer. invoice_id or paypal_subscription_id. Pending or active state after the buyer returns from PayPal. GET /store/subscription_return/ also renders a short status page.",
+          "source": "help",
+          "method": "POST",
+          "sessionAuth": "body",
+          "readOnly": true,
+          "sendsEmail": false
+        }
+      ],
+      "description": "Store API. POST JSON with action to each path below."
+    }
+  ]
+}

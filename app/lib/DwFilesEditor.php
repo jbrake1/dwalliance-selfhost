@@ -6,13 +6,14 @@ require_once '/var/www/html/lib/DwDomain.php';
 // ChatGPT as the DW site editor (refs #67, staging 2026-11-21): safe-edit actions for /files.
 // Loaded only by files/index.php (after its session/Bearer and FILE-right checks) and by files/preview/.
 // Uses files/index.php's helpers (fail, fileBytes, textField, typeFor, archive, watermarkGate,
-// bumpHtmlCacheIfNeeded, cacheRelFromRow, utcOffset, and refuseStorage where that file has it).
+// bumpHtmlCacheIfNeeded, cacheRelFromRow, utcOffset, expectMd5, checkExpectMd5, liveStamp, and refuseStorage where that file has it).
 //
 //   draft    FILE CREATE  new bytes as a PRIVATE copy; replaces = live file id (found by name+path if omitted)
 //                         -> id, replaces, preview_url (works without sign-in until preview_expires)
 //   preview  FILE READ    a fresh preview_url for a draft
 //   publish  FILE UPDATE  draft -> live: the replaced file gets the draft's bytes and becomes PUBLIC (old bytes
-//                         stay in files_history), or a new draft itself becomes PUBLIC. -> live_id, live_url
+//                         stay in files_history), or a new draft itself becomes PUBLIC. -> live_id, live_url, md5, modified
+//                         optional expect_md5 (refs #83): 409 md5_mismatch if the live file it replaces changed
 //   discard  FILE UPDATE  delete a draft (kept in files_history)
 //   versions FILE READ    the file's earlier versions from files_history (metadata + md5)
 //   restore  FILE CREATE  an earlier version (history_id) as a new draft of that file, to preview then publish
@@ -216,6 +217,7 @@ final class DwFilesEditor
         }
 
         // publish
+        $expectMd5 = expectMd5($sent); // overwrite check (refs #83): the md5 of the live file this publish replaces
         $target = $d['replaces_id'] !== null ? self::brandFile($db, (string)$d['replaces_id'], $brand) : null;
         $liveId = $target !== null ? (string)$target['id'] : $id;
         $after = $target !== null ? $target : self::brandFile($db, $id, $brand);
@@ -231,6 +233,8 @@ final class DwFilesEditor
         $prev = $db->prepare('SELECT file_type, public_private, brand, file_name, file_path FROM files WHERE id = ? FOR UPDATE');
         $prev->execute([$liveId]);
         $prevRow = $prev->fetch(PDO::FETCH_ASSOC) ?: null;
+        // A draft that replaces nothing (a new file) has no live bytes to compare: expect_md5 is refused for it.
+        checkExpectMd5($db, $sent, $target !== null ? $liveId : null, $expectMd5, true);
         if ($target !== null) {
             archive($db, $liveId, 'UPDATE');
             $db->prepare("UPDATE files t JOIN files s ON s.id = ? SET t.file_data = s.file_data, t.file_type = s.file_type, t.file_name = s.file_name, t.file_path = s.file_path, t.public_private = 'PUBLIC' WHERE t.id = ? AND t.brand = s.brand")
@@ -260,9 +264,10 @@ final class DwFilesEditor
         } else {
             DwLinkTree::onSaved($db, $brand, is_array($prevRow) ? $prevRow : null, is_array($afterRow) ? $afterRow : null, $by);
         }
+        $stamp = liveStamp($db, $liveId);
         $db->commit();
         Dw::jsonOut(200, ['ok' => true, 'message' => 'Published. The live site shows it within about a minute (page cache). The earlier version is kept in version history.', 'id' => $id, 'live_id' => $liveId,
-            'live_url' => self::liveUrl(self::siteDomain($db, $session), is_array($afterRow) ? $afterRow : [])]);
+            'live_url' => self::liveUrl(self::siteDomain($db, $session), is_array($afterRow) ? $afterRow : [])] + $stamp);
     }
 
     // ------------------------------------------------------------------ GET /files/preview/?t=

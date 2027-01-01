@@ -38,6 +38,10 @@ final class DwOAuth
         'files.write' => 'Make draft changes with a preview link, and publish them when you say so',
         'markup.read' => 'Read "Suggest an edit" requests (notes, marked elements and screenshots)',
         'files.delete' => 'Delete files',
+        // Developer fast path / Code Mode MCP (paid-fast-path): the JSON API as the person, on one brand. Rights are the
+        // person's live data_access, read-only for api.read and whenever the brand has no active Pro / Done-for-You plan.
+        'api.read' => 'Read your account through the DW Alliance API: files, domains, DNS, contacts and notes',
+        'api.write' => 'Change your account through the DW Alliance API: claim domains, set DNS, upload and publish files (needs an active Pro or Done-for-You plan)',
         // Affiliate program (refs #74)
         'affiliate:join' => 'Join the affiliate program for you, manage your channels, see your referrals and commissions, and email you your referral link',
         'affiliate:manage' => 'Manage the affiliate program (staff): see affiliates, change commission rates for new referrals, file transfer requests',
@@ -45,6 +49,7 @@ final class DwOAuth
     ];
     const AFFILIATE_SCOPES = ['affiliate:join', 'affiliate:manage', 'affiliate:transfer'];
     const AFFILIATE_STAFF_SCOPES = ['affiliate:manage', 'affiliate:transfer'];
+    const API_SCOPES = ['api.read', 'api.write'];
     // /files action -> scope a Bearer token needs.
     const FILES_SCOPE = [
         'read' => 'files.read', 'search' => 'files.read', 'versions' => 'files.read', 'preview' => 'files.read',
@@ -78,6 +83,9 @@ final class DwOAuth
     private static function client(string $id): ?array
     {
         $c = self::conf()['clients'][$id] ?? null;
+        if ($c === null && preg_match('/^dcr_[0-9a-f]{32}$/', $id)) {
+            return self::dcrClient($id);
+        }
         return is_array($c) && preg_match('/^[A-Za-z0-9._-]{8,64}$/', $id) ? $c : null;
     }
 
@@ -141,7 +149,7 @@ final class DwOAuth
             $deny(401, 'invalid_token', 'the access token is expired or was revoked; sign in again');
         }
         $scopes = preg_split('/\s+/', trim((string)$g['scope'])) ?: [];
-        if (!in_array($scope, $scopes, true)) {
+        if (!self::scopeCovers($scopes, $scope)) {
             $deny(403, 'insufficient_scope', 'this connection does not allow ' . $scope);
         }
         // Heartbeat for /oauth/connections (at most every 5 minutes; not archived).
@@ -150,7 +158,7 @@ final class DwOAuth
             'id' => '',
             'person_id' => (string)$g['person_id'],
             'brand' => (string)$g['brand'],
-            'rights' => Dw::rightsJson($db, (string)$g['person_id'], (string)$g['brand']),
+            'rights' => self::rightsFor($db, $g, $scopes),
             'oauth_grant' => (string)$g['id'],
             'oauth_client' => (string)$g['client_id'],
             'oauth_domain' => (string)$g['domain'],
@@ -163,11 +171,323 @@ final class DwOAuth
     {
         $scope = self::FILES_SCOPE[$action] ?? 'files.write';
         $s = self::session($scope);
-        if ($s !== null && in_array($action, ['create', 'update'], true) && !self::directWrites()) {
+        if ($s !== null && in_array($action, ['create', 'update'], true) && !self::directWrites()
+            && !in_array('api.write', explode(' ', (string)$s['oauth_scope']), true)) {
             Dw::jsonOut(403, ['ok' => false, 'error' => 'ChatGPT connections change files through drafts: use action draft (returns a preview_url), then action publish when the person says so']);
             exit;
         }
         return $s;
+    }
+
+    // ------------------------------------------------------------------ API tokens (paid-fast-path)
+    /** Does a grant with $scopes allow $scope? api.write covers files.* and markup.read; api.read covers the read ones. */
+    public static function scopeCovers(array $scopes, string $scope): bool
+    {
+        if (in_array($scope, $scopes, true)) {
+            return true;
+        }
+        if (in_array('api.write', $scopes, true) && (str_starts_with($scope, 'files.') || $scope === 'markup.read' || $scope === 'api.read')) {
+            return true;
+        }
+        return in_array('api.read', $scopes, true) && in_array($scope, ['files.read', 'markup.read'], true);
+    }
+
+    /** Rights JSON for a token: live data_access; read-only for api tokens without write (scope or plan). */
+    private static function rightsFor(PDO $db, array $g, array $scopes): string
+    {
+        $live = Dw::rightsJson($db, (string)$g['person_id'], (string)$g['brand']);
+        if (array_intersect($scopes, self::API_SCOPES) === []) {
+            return $live;
+        }
+        require_once '/var/www/html/lib/DwFastPath.php';
+        if (in_array('api.write', $scopes, true) && DwFastPath::writeAllowed($db, (string)$g['brand'])) {
+            return $live;
+        }
+        return (string)json_encode(DwFastPath::readOnlyRights((array)json_decode($live, true)), JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Dw::session() hook: session-shaped array for a valid dwa_ token that has an api.* scope; null for no bearer,
+     * a bearer that is not ours, or one of ours without an api scope (those keep the old per-module rules).
+     * An expired or revoked dwa_ token answers 401 (WWW-Authenticate) so MCP clients refresh.
+     */
+    public static function apiSession(): ?array
+    {
+        $tok = self::bearer();
+        if ($tok === null || !preg_match('/^dwa_[0-9a-f]{64}$/', (string)$tok)) {
+            return null;
+        }
+        $db = Dw::pdo();
+        $q = $db->prepare("SELECT g.id, g.client_id, g.person_id, g.brand, g.domain, g.scope FROM oauth_token t JOIN oauth_grant g ON g.id = t.grant_id
+            WHERE t.token_hash = ? AND t.kind = 'access' AND t.revoked_at IS NULL AND t.expires > NOW() AND g.revoked_at IS NULL");
+        $q->execute([hash('sha256', $tok)]);
+        $g = $q->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($g) || self::client((string)$g['client_id']) === null) {
+            header('WWW-Authenticate: Bearer realm="dwalliance", error="invalid_token"');
+            Dw::jsonOut(401, ['ok' => false, 'error' => 'the access token is expired or was revoked; sign in again', 'oauth_error' => 'invalid_token']);
+            exit;
+        }
+        $scopes = preg_split('/\s+/', trim((string)$g['scope'])) ?: [];
+        if (array_intersect($scopes, self::API_SCOPES) === []) {
+            return null;
+        }
+        $db->prepare('UPDATE oauth_grant SET last_used = NOW() WHERE id = ? AND (last_used IS NULL OR last_used < NOW() - INTERVAL 5 MINUTE)')->execute([$g['id']]);
+        return self::$current = [
+            'id' => '',
+            'person_id' => (string)$g['person_id'],
+            'brand' => (string)$g['brand'],
+            'rights' => self::rightsFor($db, $g, $scopes),
+            'oauth_grant' => (string)$g['id'],
+            'oauth_client' => (string)$g['client_id'],
+            'oauth_domain' => (string)$g['domain'],
+            'oauth_scope' => (string)$g['scope'],
+        ];
+    }
+
+    /** Plan lapse: every grant on the brand loses api.write (a grant left with no scope is revoked). Returns grants changed. */
+    public static function stripWrite(PDO $db, string $brand, string $why): int
+    {
+        $q = $db->prepare("SELECT id, scope FROM oauth_grant WHERE brand = ? AND revoked_at IS NULL AND scope LIKE '%api.write%' FOR UPDATE");
+        $q->execute([$brand]);
+        $n = 0;
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $g) {
+            $left = array_values(array_filter(preg_split('/\s+/', trim((string)$g['scope'])) ?: [], fn($x) => $x !== 'api.write' && $x !== ''));
+            if (!in_array('api.read', $left, true)) {
+                $left[] = 'api.read';   // read-only access stays
+            }
+            $db->prepare('UPDATE oauth_grant SET scope = ? WHERE id = ?')->execute([implode(' ', $left), $g['id']]);
+            Dw::history($db, 'oauth_grant', (string)$g['id'], 'UPDATE');
+            $n++;
+        }
+        if ($n > 0) {
+            error_log('dw_oauth write off: ' . $n . ' grant(s), ' . substr(preg_replace('/[^a-z .()-]/', '', strtolower($why)), 0, 60));
+        }
+        return $n;
+    }
+
+    private static function planLine(PDO $db, string $brand): string
+    {
+        require_once '/var/www/html/lib/DwFastPath.php';
+        if (DwFastPath::writeAllowed($db, $brand)) {
+            $plan = DwFastPath::planName($db, $brand);
+            return 'API changes: allowed' . ($plan !== null ? ' (' . $plan . ' plan)' : '');
+        }
+        return 'API changes: off until this account has an active Pro or Done-for-You plan (read-only until then)';
+    }
+
+    /** http://127.0.0.1, http://[::1] or http://localhost with any port (RFC 8252 native apps). */
+    private static function loopback(string $uri): bool
+    {
+        return preg_match('#^http://(127\.0\.0\.1|\[::1\]|localhost)(:[0-9]{1,5})?(/[^\s\#]*)?$#', $uri) === 1;
+    }
+
+    private static function dcrClient(string $id): ?array
+    {
+        try {
+            $q = Dw::pdo()->prepare('SELECT client_name, redirect_uris, scope FROM oauth_client WHERE id = ? AND revoked_at IS NULL');
+            $q->execute([$id]);
+            $r = $q->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            return null;
+        }
+        if (!is_array($r)) {
+            return null;
+        }
+        return ['name' => (string)$r['client_name'], 'secret_sha256' => '', 'pkce' => 'required', 'dcr' => true,
+            'redirect_uris' => array_values(array_filter((array)json_decode((string)$r['redirect_uris'], true), 'is_string')),
+            'scopes' => array_values(array_intersect(preg_split('/\s+/', trim((string)$r['scope'])) ?: [], self::API_SCOPES))];
+    }
+
+    private static function issuer(): string
+    {
+        $i = (string)(self::conf()['issuer'] ?? 'https://app.dwalliance.com');
+        return preg_match('#^https://[a-z0-9.-]+$#', $i) ? $i : 'https://app.dwalliance.com';
+    }
+
+    /** RFC 8414 metadata. Served at /oauth/metadata/ (the edge does not route /.well-known/ to PHP yet). */
+    public static function metadataRoute(): void
+    {
+        header('Cache-Control: public, max-age=300');
+        header('Access-Control-Allow-Origin: *');
+        $i = self::issuer();
+        $m = ['issuer' => $i, 'authorization_endpoint' => $i . '/oauth/authorize/', 'token_endpoint' => $i . '/oauth/token/',
+            'revocation_endpoint' => $i . '/oauth/revoke/', 'response_types_supported' => ['code'], 'grant_types_supported' => ['authorization_code', 'refresh_token'],
+            'code_challenge_methods_supported' => ['S256'], 'token_endpoint_auth_methods_supported' => ['none', 'client_secret_basic', 'client_secret_post'],
+            'scopes_supported' => self::API_SCOPES, 'service_documentation' => 'https://dwalliance.com/developers.html'];
+        if ((self::conf()['dcr'] ?? false) === true) {
+            $m['registration_endpoint'] = $i . '/oauth/register/';
+        }
+        Dw::jsonOut(200, $m);
+        exit;
+    }
+
+    /** RFC 7591 dynamic client registration: public clients, PKCE S256, api.* scopes only. Off unless oauth.json has "dcr": true. */
+    public static function registerRoute(): void
+    {
+        header('Cache-Control: no-store');
+        header('Access-Control-Allow-Origin: *');
+        $bad = function (string $e, string $d, int $c = 400): void {
+            Dw::jsonOut($c, ['error' => $e, 'error_description' => $d]);
+            exit;
+        };
+        if ((self::conf()['dcr'] ?? false) !== true) {
+            $bad('access_denied', 'dynamic client registration is not switched on', 404);
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $bad('invalid_request', 'POST a JSON client description', 405);
+        }
+        try {
+            $in = json_decode((string)file_get_contents('php://input', false, null, 0, 16384), true);
+            if (!is_array($in)) {
+                $bad('invalid_client_metadata', 'JSON body required');
+            }
+            $uris = $in['redirect_uris'] ?? null;
+            if (!is_array($uris) || $uris === [] || count($uris) > 5) {
+                $bad('invalid_redirect_uri', 'redirect_uris: 1 to 5 URLs');
+            }
+            foreach ($uris as $u) {
+                if (!is_string($u) || strlen($u) > 500 || !(preg_match('#^https://[^\s\#]+$#', $u) || self::loopback($u))) {
+                    $bad('invalid_redirect_uri', 'each redirect URI must be https://, or http:// on 127.0.0.1, [::1] or localhost, with no fragment');
+                }
+            }
+            $am = (string)($in['token_endpoint_auth_method'] ?? 'none');
+            if ($am !== 'none') {
+                $bad('invalid_client_metadata', 'only public clients (token_endpoint_auth_method none, with PKCE) can register');
+            }
+            foreach ((array)($in['grant_types'] ?? ['authorization_code']) as $gt) {
+                if (!in_array($gt, ['authorization_code', 'refresh_token'], true)) {
+                    $bad('invalid_client_metadata', 'grant_types: authorization_code and refresh_token only');
+                }
+            }
+            foreach ((array)($in['response_types'] ?? ['code']) as $rt) {
+                if ($rt !== 'code') {
+                    $bad('invalid_client_metadata', 'response_types: code only');
+                }
+            }
+            $want = trim((string)($in['scope'] ?? ''));
+            $scopes = $want === '' ? self::API_SCOPES : array_values(array_unique(preg_split('/\s+/', $want) ?: []));
+            if (array_diff($scopes, self::API_SCOPES) !== []) {
+                $bad('invalid_client_metadata', 'scope: api.read and/or api.write');
+            }
+            $name = trim((string)preg_replace('/[\x00-\x1f<>"]/', '', (string)($in['client_name'] ?? 'AI agent')));
+            $name = mb_substr($name !== '' ? $name : 'AI agent', 0, 60);
+            require_once '/var/www/html/lib/DwSignup.php';
+            require_once '/var/www/html/lib/DwEdit.php';
+            $db = Dw::pdo();
+            $ipHash = DwEdit::keyedHash('dcr-ip|' . DwSignup::clientIp());
+            $c = $db->prepare('SELECT COUNT(*) FROM oauth_client WHERE ip_hash = ? AND created > NOW() - INTERVAL 1 HOUR');
+            $c->execute([$ipHash]);
+            if ((int)$c->fetchColumn() >= max(1, (int)(self::conf()['dcr_per_ip_hour'] ?? 20))) {
+                header('Retry-After: 3600');
+                $bad('temporarily_unavailable', 'too many registrations from this network; try again later', 429);
+            }
+            $id = 'dcr_' . bin2hex(random_bytes(16));
+            $db->prepare('INSERT INTO oauth_client (id, client_name, redirect_uris, scope, ip_hash, created) VALUES (?, ?, ?, ?, ?, NOW())')
+                ->execute([$id, $name, json_encode(array_values($uris), JSON_UNESCAPED_SLASHES), implode(' ', $scopes), $ipHash]);
+            Dw::jsonOut(201, ['client_id' => $id, 'client_id_issued_at' => time(), 'client_name' => $name, 'redirect_uris' => array_values($uris),
+                'grant_types' => ['authorization_code', 'refresh_token'], 'response_types' => ['code'], 'token_endpoint_auth_method' => 'none', 'scope' => implode(' ', $scopes)]);
+            exit;
+        } catch (Throwable $e) {
+            error_log('dw_oauth register: ' . get_class($e));
+            $bad('temporarily_unavailable', 'try again in a minute', 503);
+        }
+    }
+
+    /** Who is this api token? person id, companies, claimed domains, plan and whether writes are on. Never the brand code. */
+    public static function whoamiRoute(): void
+    {
+        header('Cache-Control: no-store');
+        try {
+            $s = self::apiSession();
+            if ($s === null) {
+                header('WWW-Authenticate: Bearer realm="dwalliance"');
+                Dw::jsonOut(401, ['ok' => false, 'error' => 'send Authorization: Bearer <api token>']);
+                exit;
+            }
+            $db = Dw::pdo();
+            $c = $db->prepare('SELECT r.company AS company_id, c.company_name FROM relation r JOIN company c ON c.id = r.company WHERE r.person_id = ? AND r.brand = ? ORDER BY c.company_name');
+            $c->execute([$s['person_id'], $s['brand']]);
+            $d = $db->prepare('SELECT domain_name FROM domain WHERE code = ? ORDER BY domain_name');
+            $d->execute([$s['brand']]);
+            require_once '/var/www/html/lib/DwFastPath.php';
+            $rights = [];
+            foreach ((array)json_decode((string)$s['rights'], true) as $r) {
+                $rights[(string)$r['module_name']][] = (string)$r['right_name'];
+            }
+            Dw::jsonOut(200, ['ok' => true, 'person_id' => $s['person_id'], 'companies' => $c->fetchAll(PDO::FETCH_ASSOC),
+                'domains' => array_map('strval', $d->fetchAll(PDO::FETCH_COLUMN)), 'scope' => $s['oauth_scope'],
+                'plan' => DwFastPath::planName($db, (string)$s['brand']), 'write' => DwFastPath::writeAllowed($db, (string)$s['brand']) && str_contains((string)$s['oauth_scope'], 'api.write'),
+                'rights' => $rights, 'brand' => 'implied by the token; send no brand']);
+            exit;
+        } catch (Throwable $e) {
+            error_log('dw_oauth whoami: ' . get_class($e));
+            Dw::jsonOut(503, ['ok' => false, 'error' => 'try again in a minute']);
+            exit;
+        }
+    }
+
+    /**
+     * Consent on the app host for the browser that just paid on the developer fast path (cookie __Host-dw_fp, bound at
+     * checkout). Only api.* scopes. Returns when it does not apply (no such browser, "other account", other scopes).
+     */
+    private static function fastPathConsent(array $p, string $m): void
+    {
+        $scopes = explode(' ', $p['scope']);
+        if (($_GET['other'] ?? '') === '1' || ($_GET['site'] ?? '') !== '' || array_diff($scopes, self::API_SCOPES) !== []) {
+            return;
+        }
+        require_once '/var/www/html/lib/DwFastPath.php';
+        $db = Dw::pdo();
+        $fp = DwFastPath::browserSignup($db);
+        if ($fp === null) {
+            return;
+        }
+        $person = (string)$fp['person_id'];
+        $brand = (string)$fp['brand'];
+        $host = self::host();
+        $csrf = hash_hmac('sha256', 'consent|fp:' . $fp['id'] . '|' . self::query($p), self::key());
+        $appName = (string)($p['_client']['name'] ?? 'This app');
+        if ($m === 'POST') {
+            if (!self::sameOrigin(DwDomain::requestHost()) || !hash_equals($csrf, (string)($_POST['csrf'] ?? ''))) {
+                self::page(403, 'Refused', '<h1>Request refused</h1><p>Reload the page and try again.</p>');
+            }
+            if (($_POST['decision'] ?? '') !== 'allow') {
+                self::redirectBack($p['redirect_uri'], ['error' => 'access_denied', 'state' => $p['state']]);
+            }
+            $gid = Dw::randId();
+            $code = bin2hex(random_bytes(32));
+            $db->beginTransaction();
+            try {
+                $db->prepare('INSERT INTO oauth_grant (id, client_id, person_id, brand, domain, scope, created) VALUES (?, ?, ?, ?, ?, ?, NOW())')
+                    ->execute([$gid, $p['client_id'], $person, $brand, $host, $p['scope']]);
+                Dw::history($db, 'oauth_grant', $gid, 'INSERT');
+                $db->prepare("INSERT INTO oauth_token (token_hash, kind, grant_id, redirect_uri, code_challenge, created, expires) VALUES (?, 'code', ?, ?, ?, NOW(), NOW() + INTERVAL ? SECOND)")
+                    ->execute([hash('sha256', $code), $gid, $p['redirect_uri'], $p['code_challenge'] !== '' ? $p['code_challenge'] : null, self::ttl('code_ttl', 600)]);
+                $db->commit();
+            } catch (Throwable $e) {
+                $db->rollBack();
+                throw $e;
+            }
+            self::redirectBack($p['redirect_uri'], ['code' => $code, 'state' => $p['state']]);
+        }
+        $list = '';
+        foreach ($scopes as $sc) {
+            $list .= '<li>' . self::h(self::SCOPES[$sc] ?? $sc) . '</li>';
+        }
+        $hidden = '<input type="hidden" name="csrf" value="' . self::h($csrf) . '">';
+        foreach ($p as $k => $v) {
+            if ($k !== '_client' && $v !== '') {
+                $hidden .= '<input type="hidden" name="' . self::h($k) . '" value="' . self::h((string)$v) . '">';
+            }
+        }
+        $to = parse_url($p['redirect_uri'], PHP_URL_SCHEME) . '://' . parse_url($p['redirect_uri'], PHP_URL_HOST);
+        $other = '/oauth/authorize/?' . self::query($p) . '&other=1';
+        self::page(200, 'Allow ' . $appName, '<h1>Connect ' . self::h($appName) . ' to your new account?</h1>'
+            . '<p class="muted">Account of ' . self::h((string)$fp['payer_email']) . ' (' . self::h((string)$fp['company_name']) . '), set up when you paid in this browser.</p>'
+            . '<p><b>' . self::h($appName) . ' will be able to</b></p><ul>' . $list . '</ul>'
+            . '<p><b>Your account allows</b></p><ul><li>' . self::h(in_array('api.write', $scopes, true) ? self::planLine($db, $brand) : 'Read only') . '</li></ul>'
+            . '<p class="muted">After you allow, you go back to ' . self::h($to) . '. Once your site is live you can disconnect any time at yoursite.com/oauth/connections/. <a href="' . self::h($other) . '">Use a different account</a></p>'
+            . '<form method="post" action="/oauth/authorize/">' . $hidden . '<div class="row"><button class="go" name="decision" value="allow">Allow</button><button class="btn no" name="decision" value="deny">Cancel</button></div></form>', self::h($to));
     }
 
     public static function current(): ?array
@@ -208,13 +528,13 @@ final class DwOAuth
 
     private static function errorPage(string $msg): void
     {
-        self::page(400, 'Cannot connect', '<h1>This connection request cannot continue</h1><p>' . self::h($msg) . '</p><p class="muted">Go back to ChatGPT and try connecting again.</p>');
+        self::page(400, 'Cannot connect', '<h1>This connection request cannot continue</h1><p>' . self::h($msg) . '</p><p class="muted">Go back to the app and try connecting again.</p>');
     }
 
     // ------------------------------------------------------------------ authorize
     private static function validRedirect(array $c, string $uri): bool
     {
-        if ($uri === '' || strlen($uri) > 500 || !preg_match('#^https://[^\s\#]+$#', $uri)) {
+        if ($uri === '' || strlen($uri) > 500 || !(preg_match('#^https://[^\s\#]+$#', $uri) || (!empty($c['dcr']) && self::loopback($uri)))) {
             return false;
         }
         foreach ((array)($c['redirect_uris'] ?? []) as $u) {
@@ -354,6 +674,8 @@ final class DwOAuth
             $brand = DwDomain::isAppHost($host) ? null : DwDomain::brandForHost($host, [Dw::class, 'pdo']);
 
             if ($brand === null) {
+                // Developer fast path: the browser that paid may connect its new account here (it has no live domain yet).
+                self::fastPathConsent($p, $m);
                 // Step 1 (app.dwalliance.com or an unknown host): which site? Then continue on that site's domain.
                 $site = strtolower(trim((string)($_GET['site'] ?? '')));
                 $site = (string)preg_replace('#^https?://#', '', rtrim($site, '/'));
@@ -415,6 +737,9 @@ final class DwOAuth
                 }
             }
             $abLines = $ab['lines'] ?? [];
+            if (in_array('api.write', $want, true)) {
+                $abLines[] = self::planLine(Dw::pdo(), $brand);
+            }
             if (in_array('affiliate:join', $want, true)) {
                 $abLines[] = 'Affiliate program: your own affiliate account';
             }
@@ -543,6 +868,17 @@ final class DwOAuth
     {
         // Affiliate scopes (refs #74): each request re-checks its own scope; the grant stays usable while ANY of its parts is.
         $sc = preg_split('/\s+/', trim((string)($g['scope'] ?? ''))) ?: [];
+        if (array_intersect($sc, self::API_SCOPES) !== []) {
+            // api.* (paid-fast-path): anyone who can sign in to the brand. Write is re-checked on every request.
+            $q = $db->prepare("SELECT 1 FROM data_access WHERE person_id = ? AND brand = ? AND (module_name = 'LOGIN' OR right_name = 'SUPER_ADMIN') LIMIT 1");
+            $q->execute([$g['person_id'], $g['brand']]);
+            if ($q->fetchColumn()) {
+                return true;
+            }
+            if (array_diff($sc, self::API_SCOPES) === []) {
+                return false;
+            }
+        }
         if (array_intersect($sc, self::AFFILIATE_STAFF_SCOPES) !== []) {
             require_once '/var/www/html/lib/DwAffiliate.php';
             if (DwAffiliate::canManage($db, (string)$g['person_id'], (string)$g['brand'])) {

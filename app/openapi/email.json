@@ -1,0 +1,1615 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DW Alliance email",
+    "version": "1.0.0",
+    "description": "Host mail for your own domain on DW Alliance and read received mail as JSON. A brand adds a mail domain (only once its MX points at mx.dwalliance.com and the domain is owned by the brand), creates aliases such as alex@example.com at /email/{domain}/{local}, and reads the messages that arrive as JSON: headers, text, HTML, attachment list and CRM links. Each domain gets ONE hidden real mailbox, whose address is never returned. Mail is read through this JSON API by design (there is no IMAP), so a client's AI can read incoming mail and act on it. Create, read and delete only (no update). Session + module EMAIL rights required (CREATE, READ, DELETE; granted with /permissions grant_email; super admins already have them). Rows belong to the session brand. Sending mail is a separate module, /email_relay/ (see openapi/email_relay.json). Downloading raw .eml files and attachment bytes is not available yet (phase 2)."
+  },
+  "servers": [
+    {
+      "url": "https://app.dwalliance.com"
+    }
+  ],
+  "paths": {
+    "/email/": {
+      "get": {
+        "operationId": "emailHelp",
+        "summary": "Fields and actions (JSON help)",
+        "description": "An empty GET (or an empty POST) returns the live help: path, what, fields and scope.",
+        "responses": {
+          "200": {
+            "description": "Help: {path, what, fields, scope}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Help"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "emailRoot",
+        "summary": "search (your mail domains) or message (read one message by id)",
+        "description": "Root level. action search lists the session brand's mail domains. action message reads one stored message by its email_json id. The domain and alias can also be given as JSON fields domain and local instead of in the path; then the actions of that level apply.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              },
+              "examples": {
+                "searchDomains": {
+                  "summary": "List your mail domains",
+                  "value": {
+                    "action": "search",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "searchAllDomains": {
+                  "summary": "Include deleted (disabled) domains",
+                  "value": {
+                    "action": "search",
+                    "session": "SESSION_ID",
+                    "status": "all"
+                  }
+                },
+                "readMessage": {
+                  "summary": "Read one message as JSON",
+                  "value": {
+                    "action": "message",
+                    "session": "SESSION_ID",
+                    "id": "MESSAGE_ID_50_HEX"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok true. search: domains (Domain + active_aliases). message: message, files, attached_messages, crm_links, file_download.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DomainsResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotConfigured"
+          }
+        }
+      }
+    },
+    "/email/{domain}": {
+      "get": {
+        "operationId": "emailDomainHelp",
+        "summary": "Fields and actions (JSON help)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Help: {path, what, fields, scope}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Help"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "emailDomain",
+        "summary": "check, create, read, delete a mail domain; search its aliases; messages; message; create_alias",
+        "description": "Domain level. check returns the DNS records for the domain and whether its MX points at DW Alliance and the domain is owned by the brand. create switches the domain on for mail (409 dns_not_pointed, with the records, until the DNS check passes) and creates the ONE hidden mailbox. read returns the domain and its records. delete switches it off (soft; stored messages are kept; create again to switch it back on). search lists its aliases. messages lists received messages for the whole domain, newest first. message reads one message (it must belong to this domain). create_alias generates a third-party-account alias {slug}-{12 hex}@{domain} from provider_name.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainPath"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              },
+              "examples": {
+                "check": {
+                  "summary": "Check DNS before creating the mail domain",
+                  "value": {
+                    "action": "check",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "createDomain": {
+                  "summary": "Create (switch on) the mail domain",
+                  "value": {
+                    "action": "create",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "readDomain": {
+                  "summary": "Read the mail domain",
+                  "value": {
+                    "action": "read",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "searchAliases": {
+                  "summary": "List the domain's aliases",
+                  "value": {
+                    "action": "search",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "domainMessages": {
+                  "summary": "List received messages for the whole domain",
+                  "value": {
+                    "action": "messages",
+                    "session": "SESSION_ID",
+                    "limit": 20,
+                    "since": "2026-12-01"
+                  }
+                },
+                "createAliasGenerated": {
+                  "summary": "Generate an alias for a third-party account",
+                  "value": {
+                    "action": "create_alias",
+                    "session": "SESSION_ID",
+                    "provider_name": "Example Shop"
+                  }
+                },
+                "deleteDomain": {
+                  "summary": "Switch the mail domain off (soft delete)",
+                  "value": {
+                    "action": "delete",
+                    "session": "SESSION_ID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok true. check: domain, dns, staging_test_domain, records. create/read: domain (read also records). delete: id, note. search: domain, aliases. messages: domain, messages. message: message, files, attached_messages, crm_links, file_download. create_alias: id, address, alias.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CheckResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeleteResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AliasesResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessagesResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AliasCreatedResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotConfigured"
+          }
+        }
+      }
+    },
+    "/email/{domain}/{local}": {
+      "get": {
+        "operationId": "emailAliasHelp",
+        "summary": "Fields and actions (JSON help)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainPath"
+          },
+          {
+            "$ref": "#/components/parameters/LocalPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Help: {path, what, fields, scope}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Help"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "emailAlias",
+        "summary": "create, read, delete an alias; messages (mail received by this address)",
+        "description": "Alias level. {local}@{domain} is the address, e.g. /email/example.com/alex is alex@example.com. create makes the alias with the name you chose. read returns it. delete switches it off (soft): new mail to it is rejected and the address is retired, never reused; stored messages are kept. messages lists the messages received by this address, newest first.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainPath"
+          },
+          {
+            "$ref": "#/components/parameters/LocalPath"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              },
+              "examples": {
+                "createAlias": {
+                  "summary": "Create alex@example.com",
+                  "value": {
+                    "action": "create",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "createAliasForPerson": {
+                  "summary": "Create an alias for a CRM person, with notes",
+                  "value": {
+                    "action": "create",
+                    "session": "SESSION_ID",
+                    "person_id": "PERSON_ID",
+                    "notes": "Sales inbox"
+                  }
+                },
+                "readAlias": {
+                  "summary": "Read the alias",
+                  "value": {
+                    "action": "read",
+                    "session": "SESSION_ID"
+                  }
+                },
+                "aliasMessages": {
+                  "summary": "List mail received by this address",
+                  "value": {
+                    "action": "messages",
+                    "session": "SESSION_ID",
+                    "limit": 20,
+                    "since": "2026-12-01",
+                    "q": "order"
+                  }
+                },
+                "deleteAlias": {
+                  "summary": "Delete the alias (retired, never reused)",
+                  "value": {
+                    "action": "delete",
+                    "session": "SESSION_ID",
+                    "reason": "no longer needed"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok true. create: message, id, address, alias. read: alias. delete: id, address, note. messages: address, messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AliasCreatedResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AliasResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeleteResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessagesResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotConfigured"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "DomainPath": {
+        "name": "domain",
+        "in": "path",
+        "required": true,
+        "description": "The mail domain, e.g. example.com. Lower-cased; a trailing dot is removed; international names are converted to punycode. You may also put local@domain here when no {local} follows.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "LocalPath": {
+        "name": "local",
+        "in": "path",
+        "required": true,
+        "description": "The alias local part, e.g. alex. a-z 0-9 . _ - up to 64 characters, lower-cased, no leading or trailing punctuation, no double dots.",
+        "schema": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Bad input: bad_action (action not allowed at this level, including any update), bad_domain, bad_local, bad_limit, bad_since, bad_status, id_required, provider_required, or a text field too long or with control characters (bad_<field>).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "session_required: no valid session (JSON field session or cookie session).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "forbidden: the session does not have the EMAIL right the action needs (READ, CREATE or DELETE).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "domain_not_found, alias_not_found, message_not_found or person_not_found on this brand; or bad_path (more than /email/{domain}/{local}).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "dns_not_pointed (create: the DNS check failed; the response includes dns and records), already_exists (domain or alias), domain_taken (the domain belongs to another brand), address_retired (a deleted alias address is never reused).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Gone": {
+        "description": "domain_deleted or alias_deleted: the domain or alias was deleted (switched off).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "database_unavailable or server_error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotConfigured": {
+        "description": "email_not_configured: the mail system is not configured on this server.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Help": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "examples": [
+              "/email"
+            ]
+          },
+          "what": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "Request": {
+        "type": "object",
+        "required": [
+          "action",
+          "session"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "search",
+              "message",
+              "check",
+              "create",
+              "read",
+              "delete",
+              "messages",
+              "create_alias"
+            ],
+            "description": "Required. /email: search, message. /email/{domain}: check, create, read, delete, search, messages, message, create_alias. /email/{domain}/{local}: create, read, delete, messages. There is no update action."
+          },
+          "session": {
+            "type": "string",
+            "description": "Required (JSON field session or cookie session). 50 hex characters from /session. Never returned."
+          },
+          "domain": {
+            "type": "string",
+            "description": "The mail domain, e.g. shop.example.com, when it is not in the path. May be local@domain."
+          },
+          "local": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The alias local part, e.g. alex, when it is not in the path."
+          },
+          "provider_name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "create_alias: required, e.g. Example Shop; the address becomes {slug}-{12 hex}@{domain} (slug = provider name, a-z0-9, max 16). Alias create: optional."
+          },
+          "provider_domain": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Alias create: optional third-party account field."
+          },
+          "account_label": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Alias create: optional third-party account field."
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Alias create: optional notes."
+          },
+          "person_id": {
+            "type": "string",
+            "description": "Alias create: optional person on this brand the address is for."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Alias delete: optional reason."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{50}$",
+            "description": "message: the email_json id (50 hex characters)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled",
+              "all"
+            ],
+            "default": "active",
+            "description": "search: active (default), disabled or all."
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "description": "messages: optional YYYY-MM-DD (received on or after that day, mail server clock, US Pacific)."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "messages: optional text in the subject."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50,
+            "description": "search/messages: 1 to 100, default 50."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "you_sent": {
+            "description": "The request body, with the session shown only as \"(sent, not shown)\"."
+          },
+          "expected": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "dns": {
+            "$ref": "#/components/schemas/DnsCheck"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnsRecord"
+            }
+          }
+        }
+      },
+      "DnsCheck": {
+        "type": "object",
+        "description": "Result of the DNS check. ok = pointed_at_us and owned.",
+        "properties": {
+          "mx": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "integer"
+                },
+                "ips": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "pointed_at_us": {
+            "type": "boolean",
+            "description": "An MX host of the domain is one of expected_mx, or resolves to one of expected_ips."
+          },
+          "expected_mx": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected_ips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "txt_token_found": {
+            "type": "boolean",
+            "description": "TXT _dw-email.{domain} carries this brand's verification token."
+          },
+          "claimed_by_brand": {
+            "type": "boolean",
+            "description": "The domain (or a parent domain) is claimed by this brand through /domain."
+          },
+          "owned": {
+            "type": "boolean",
+            "description": "txt_token_found or claimed_by_brand."
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "checked_at": {
+            "type": "string",
+            "description": "ISO 8601 UTC."
+          },
+          "staging_bypass": {
+            "type": "boolean",
+            "description": "Only on staging, for staging test domains."
+          }
+        }
+      },
+      "DnsRecord": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MX",
+              "TXT"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "required": {
+            "description": "true, false (advisory), or a text condition.",
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "Domain": {
+        "type": "object",
+        "description": "A mail domain. The hidden mailbox address is never included; has_hidden_mailbox is always true.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "domain_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "mx_hostname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dns_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dkim_selector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "DKIM selector, dw2026."
+          },
+          "dkim_public_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disabled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disabled_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dns_check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DnsCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_hidden_mailbox": {
+            "type": "boolean"
+          },
+          "active_aliases": {
+            "type": "integer",
+            "description": "Only in root search."
+          }
+        }
+      },
+      "Alias": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email_domain_id": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "local_part": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string",
+            "description": "alias (named) or third_party_account (generated by create_alias)."
+          },
+          "provider_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "created": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disabled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disabled_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disable_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Summary": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Short machine summary made when the message arrived.",
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snippet": {
+            "type": "string",
+            "description": "First ~280 characters of the text (or HTML stripped of tags)."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filename": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mime_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "size_bytes": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "spam_score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "spam_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nested_messages": {
+            "type": "integer"
+          }
+        }
+      },
+      "MessageListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "email_json id; use it with action message."
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "envelope_recipient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The alias address the message was delivered to."
+          },
+          "from_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "received_at": {
+            "type": "string",
+            "description": "Mail server clock, US Pacific (PST/PDT)."
+          },
+          "spam_score": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spam_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processed",
+              "failed"
+            ],
+            "description": "CRM linker state."
+          },
+          "file_count": {
+            "type": "integer",
+            "description": "Attachments and inline parts (not counting the raw message)."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "description": "A stored message. Brand, company id and storage paths are not returned; hidden mailbox addresses are replaced with \"[hidden mailbox]\".",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email_domain_id": {
+            "type": "string"
+          },
+          "alias_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parent_email_json_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "inbound",
+              "outbound"
+            ]
+          },
+          "envelope_recipient": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_reply_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "references_header": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          "cc_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          "reply_to_addresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sent_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "html_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "received_at": {
+            "type": "string"
+          },
+          "raw_size": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "crypto_status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "encrypted",
+              "decrypted",
+              "decrypt_failed"
+            ]
+          },
+          "smtp_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spam_score": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spam_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_status": {
+            "type": "string"
+          },
+          "link_processed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "domain_name": {
+            "type": "string"
+          },
+          "headers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "All headers in order, as [name, value] pairs (includes Authentication-Results and X-Spam-Status added by the mail host).",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        }
+      },
+      "File": {
+        "type": "object",
+        "description": "Metadata of the raw message, an attachment or an inline part. The bytes are not downloadable yet (phase 2).",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "attachment",
+              "raw",
+              "inline"
+            ]
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mime_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_message_rfc822": {
+            "type": "integer"
+          },
+          "size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "child_email_json_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storage_host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "string"
+          }
+        }
+      },
+      "DomainsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Domain"
+            }
+          }
+        }
+      },
+      "DomainResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "description": "create: \"OK create success\"."
+          },
+          "id": {
+            "type": "string"
+          },
+          "domain": {
+            "$ref": "#/components/schemas/Domain"
+          },
+          "records": {
+            "type": "array",
+            "description": "read only.",
+            "items": {
+              "$ref": "#/components/schemas/DnsRecord"
+            }
+          }
+        }
+      },
+      "CheckResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "dns": {
+            "$ref": "#/components/schemas/DnsCheck"
+          },
+          "staging_test_domain": {
+            "type": "boolean"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnsRecord"
+            }
+          }
+        }
+      },
+      "AliasesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Alias"
+            }
+          }
+        }
+      },
+      "AliasResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "alias": {
+            "$ref": "#/components/schemas/Alias"
+          }
+        }
+      },
+      "AliasCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "alias": {
+            "$ref": "#/components/schemas/Alias"
+          }
+        }
+      },
+      "DeleteResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "MessagesResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string",
+            "description": "Alias level."
+          },
+          "domain": {
+            "type": "string",
+            "description": "Domain level."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageListItem"
+            }
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Message"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/File"
+            }
+          },
+          "attached_messages": {
+            "type": "array",
+            "description": "Messages attached to this one (message/rfc822), as {id, subject, from_address}.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "crm_links": {
+            "type": "object",
+            "properties": {
+              "persons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person_id": {
+                      "type": "string"
+                    },
+                    "match_method": {
+                      "type": "string",
+                      "enum": [
+                        "address",
+                        "alias",
+                        "manual"
+                      ]
+                    },
+                    "created": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "companies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "company_id": {
+                      "type": "string"
+                    },
+                    "match_method": {
+                      "type": "string",
+                      "enum": [
+                        "address",
+                        "alias",
+                        "via_relation",
+                        "manual"
+                      ]
+                    },
+                    "created": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "file_download": {
+            "type": "string",
+            "description": "\"not yet: attachment bytes stay encrypted on the mail host (phase 2)\"."
+          }
+        }
+      }
+    }
+  }
+}

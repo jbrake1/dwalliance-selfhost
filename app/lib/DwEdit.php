@@ -226,6 +226,11 @@ final class DwEdit
         $_GET = $q;
         $m = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         $op = $parts[1] ?? '';
+        if ($op === 'ext') {
+            require_once '/var/www/html/lib/DwExt.php';
+            DwExt::route($parts, $host);
+            exit;
+        }
         if (count($parts) !== 2) {
             self::deny(404, 'not found');
         }

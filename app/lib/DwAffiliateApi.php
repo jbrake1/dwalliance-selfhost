@@ -1,7 +1,5 @@
 <?php
 declare(strict_types=1);
-
-require_once __DIR__ . '/DwBrand.php';
 // Affiliate program for AI assistants (refs #74, staging 2026-11-22).
 // OAuth Bearer access to /affiliate/join/ (self-service) and /affiliate/ (staff), with the same checks a person has.
 //
@@ -189,7 +187,9 @@ final class DwAffiliateApi
         $q->execute([$affiliateId]);
         $rows = [];
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $host = parse_url((string)($r['landing_url'] ?? ''), PHP_URL_HOST);
+            // landing_url is stored as host + path with no scheme (requestLandingUrl), so add one before parsing.
+            $lu = (string)($r['landing_url'] ?? '');
+            $host = $lu !== '' ? parse_url(preg_match('~^[a-z][a-z0-9+.-]*://~i', $lu) ? $lu : 'https://' . $lu, PHP_URL_HOST) : null;
             $rows[] = [
                 'created' => (string)$r['created'],
                 'source_type' => (string)$r['source_type'],
@@ -279,7 +279,7 @@ final class DwAffiliateApi
         if (!is_array($t) || $to === null) {
             return false;
         }
-        $host = DwAffiliate::brandPublicHost($db, $brand) ?? DwBrand::domain();
+        $host = DwAffiliate::brandPublicHost($db, $brand) ?? 'dwalliance.com';
         $name = DwAffiliate::brandDisplayName($db, $brand);
         $body = "An affiliate ownership transfer was recorded on {$name}.\n\n"
             . 'Transfer code: ' . (string)$t['code'] . "\n"

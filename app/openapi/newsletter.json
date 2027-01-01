@@ -1,0 +1,319 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance Newsletter",
+  "version": "2.0.0",
+  "description": "Multi-tenant newsletter module supporting multiple named newsletters per brand (each with its own id, slug, name, description, optional from_email and relay_id, and independent subscriber list), double opt-in confirmation, honeypot spam trap, IP/email rate limiting, RFC 8058 one-click unsubscribe, and batched newsletter sends through each brand's /email_relay/ account.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help.\n\nsession: Not required for public subscribe/confirm/unsubscribe on the brand's own domain. Required for staff actions (create_newsletter, list_newsletters, update_newsletter, delete_newsletter, list, stats, campaigns, add, unsubscribe, mark_bounced, delete, send): send session and brand (needs SUPER_ADMIN, NEWSLETTER right, or EMAIL_RELAY right).\n\nMultiple newsletters per brand: a brand can run as many named newsletters as it wants (for example, seasonal-notes, special-offers, or new-releases). Each newsletter has its own subscriber list, so a visitor can subscribe to or unsubscribe from each newsletter independently without affecting their other subscriptions. Pass newsletter_id, slug, or newsletter (slug or id) on public subscribe and on any staff subscriber/send action. When omitted, /newsletter/ automatically targets the brand's default active newsletter for backwards compatibility.\n\nUse case: We had a happy client that loved our Airbnb and they asked to be kept in touch with us. They would like to come back again, so we set up this newsletter and then sent her a message on Airbnb to let her know that she can sign up for our newsletters. We will send them out 2 to 3 times per year, more or less based on the end of a season, primarily thanking everyone who has come to visit us and letting them know how things are going. The signup form for that newsletter is live on https://example-retreat.com/#newsletter. Any DW Alliance brand can add one or more signup forms to its own website; see x-signup-snippet.\n\nHow it works: visitors subscribe on the brand's own domain (POST /newsletter/ {action: \"subscribe\", email, newsletter?: \"<slug-or-id>\"}); /newsletter/ emails a confirmation link naming that specific newsletter through the newsletter's or brand's /email_relay/ account (double opt-in, link valid 7 days). A hidden \"website\" field is a spam trap (leave blank) and signups are rate limited per email and per IP. Only confirmed subscribers receive newsletters. Staff send with {action: \"send\", slug?: \"<slug>\", ...}; messages go out in batches (batch_size default 50, max 200, use offset for the next batch) through the newsletter's or brand's /email_relay/ account, with a personal unsubscribe link per recipient ({{unsubscribe_url}}, {{email}}, {{name}}, {{newsletter_name}} placeholders) and List-Unsubscribe / List-Unsubscribe-Post headers (RFC 8058 one-click). Use dry_run: true to preview a send without sending, and test_email to send one test copy.\n\nDocs and story: https://dwalliance.com/stories/newsletter-seasonal-guest-updates/",
+  "x-use-case": {
+   "title": "Seasonal notes to past guests of Example Retreat",
+   "story": "A happy guest who loved our Airbnb stay asked to be kept in touch with us, because she would like to come back again. We set up this newsletter for Example Retreat and sent her a message on Airbnb to let her know she can sign up. The newsletter goes out 2 to 3 times per year, more or less at the end of a season, primarily thanking everyone who has come to visit us and letting them know how things are going.",
+   "live_example": "https://example-retreat.com/#newsletter",
+   "story_page": "https://dwalliance.com/stories/newsletter-seasonal-guest-updates/"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/newsletter/"
+ },
+ "paths": {
+  "/newsletter/": {
+   "get": {
+    "operationId": "NewsletterGet",
+    "summary": "Live help (JSON), confirmation page with CAPTCHA (GET never confirms), or unsubscribe confirmation page (GET never unsubscribes)",
+    "parameters": [
+     {
+      "name": "confirm",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "64-hex double opt-in confirmation token for a specific newsletter subscription. GET shows the confirmation page and CAPTCHA without changing state; POST completes confirmation."
+     },
+     {
+      "name": "unsubscribe",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "64-hex unsubscribe token for a specific newsletter subscription. GET/HEAD shows the 1-click \"Unsubscribe\" confirmation page (no CAPTCHA) without changing state; POST completes the unsubscribe."
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "json"
+       ]
+      },
+      "description": "Optional: return JSON instead of HTML for confirm/unsubscribe"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Help JSON; HTML confirmation page with the \"Confirm my subscription\" button and CAPTCHA (pending); \"Already confirmed\" (already confirmed); or unsubscribe result"
+     },
+     "404": {
+      "description": "Confirmation or unsubscribe link not found"
+     },
+     "410": {
+      "description": "Confirmation link expired"
+     }
+    },
+    "description": "Live help (JSON), or the confirmation page / unsubscribe via emailed token link. GET /newsletter/?confirm=<token> never confirms by itself (safe for email link scanners): for a pending subscription it shows the 1-click \"Confirm my subscription\" page with a self-hosted CAPTCHA image, or with format=json returns status pending, confirmed false, post_required true, captcha_challenge and captcha_svg. After the subscription is confirmed, repeat visits to the same link return \"Already confirmed\". GET and HEAD /newsletter/?unsubscribe=<token> never unsubscribe by themselves (safe for email link scanners): for an active (confirmed or pending) subscription they show a 1-click \"Unsubscribe\" confirmation page with no CAPTCHA, or with format=json return the current status, unsubscribed false and post_required true. An already unsubscribed link returns \"Already unsubscribed\". The unsubscribe itself happens only on POST. Unsubscribe responses send Cache-Control: no-store and X-Robots-Tag: noindex, nofollow."
+   },
+   "post": {
+    "operationId": "Newsletter",
+    "summary": "Public signup/confirm/unsubscribe, staff newsletter CRUD, subscriber management & batched send",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "subscribe",
+           "confirm",
+           "unsubscribe",
+           "create_newsletter",
+           "list_newsletters",
+           "update_newsletter",
+           "delete_newsletter",
+           "list",
+           "stats",
+           "campaigns",
+           "add",
+           "mark_bounced",
+           "delete",
+           "send"
+          ]
+         },
+         "session": {
+          "type": "string",
+          "description": "Required for staff actions"
+         },
+         "brand": {
+          "type": "string",
+          "description": "Required for staff actions; must match session brand"
+         },
+         "newsletter_id": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Target a specific newsletter by ID (optional; defaults to brand's primary active newsletter when omitted)"
+         },
+         "slug": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Newsletter slug (lowercase letters, digits, hyphens). Used to set slug on create_newsletter or target a newsletter on subscribe/CRUD/subscriber/send actions."
+         },
+         "new_slug": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional new slug when renaming a newsletter via update_newsletter"
+         },
+         "newsletter": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Shorthand selector accepting either a newsletter slug or newsletter_id (convenient for HTML signup forms)"
+         },
+         "name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Newsletter display name (for create_newsletter/update_newsletter) or subscriber name (for subscribe/add)"
+         },
+         "description": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional description of what the newsletter covers and how often it sends"
+         },
+         "from_email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional per-newsletter sender address override (for create_newsletter/update_newsletter; empty string clears override)"
+         },
+         "is_default": {
+          "type": "boolean",
+          "description": "Mark this newsletter as the brand's default active newsletter when newsletter_id/slug is omitted"
+         },
+         "hard": {
+          "type": "boolean",
+          "default": false,
+          "description": "For delete_newsletter: false (default) archives the newsletter; true permanently deletes it only if it has 0 subscribers and 0 campaigns"
+         },
+         "all_newsletters": {
+          "type": "boolean",
+          "default": false,
+          "description": "For staff list/stats/campaigns: set true to aggregate across all newsletters for the brand"
+         },
+         "email": {
+          "type": "string",
+          "format": "email"
+         },
+         "source": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "website": {
+          "type": "string",
+          "description": "Hidden spam-trap field; humans leave blank"
+         },
+         "token": {
+          "type": "string",
+          "description": "64-hex confirm or unsubscribe token"
+         },
+         "id": {
+          "type": "string",
+          "description": "Subscriber ID (for staff subscriber actions) or newsletter ID (for update_newsletter/delete_newsletter)"
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "all",
+           "active",
+           "archived",
+           "pending",
+           "confirmed",
+           "unsubscribed",
+           "bounced"
+          ],
+          "description": "Newsletter status (all|active|archived) for list_newsletters/update_newsletter, or subscriber status for list/add"
+         },
+         "search": {
+          "type": "string"
+         },
+         "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+         },
+         "offset": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "reason": {
+          "type": "string"
+         },
+         "subject": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "text": {
+          "type": "string",
+          "description": "Plain text body (supports {{unsubscribe_url}}, {{email}}, {{name}}, {{newsletter_name}})"
+         },
+         "html": {
+          "type": "string",
+          "description": "Optional HTML body"
+         },
+         "relay_id": {
+          "type": "string",
+          "description": "Optional /email_relay/ account ID (on create_newsletter/update_newsletter as default for that list, or on send as a per-send override)"
+         },
+         "relay_label": {
+          "type": "string"
+         },
+         "dry_run": {
+          "type": "boolean",
+          "default": false
+         },
+         "batch_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+         },
+         "test_email": {
+          "type": "string",
+          "format": "email"
+         },
+         "confirm": {
+          "type": "string",
+          "description": "64-hex confirmation token (alternative to token when confirming)"
+         },
+         "captcha_challenge": {
+          "type": "string",
+          "description": "Signed CAPTCHA challenge returned by GET /newsletter/?confirm=<token> (hidden field captcha_challenge, or captcha_challenge in the JSON response). Required to confirm a pending subscription."
+         },
+         "captcha_answer": {
+          "type": "string",
+          "description": "Characters shown in the CAPTCHA image (not case-sensitive). Required to confirm a pending subscription."
+         }
+        }
+       }
+      },
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "confirm"
+          ]
+         },
+         "confirm": {
+          "type": "string"
+         },
+         "captcha_challenge": {
+          "type": "string"
+         },
+         "captcha_answer": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Action succeeded"
+     },
+     "400": {
+      "description": "Validation error, or CAPTCHA answer missing, incorrect, or expired when confirming"
+     },
+     "401": {
+      "description": "Missing or invalid session"
+     },
+     "403": {
+      "description": "Insufficient permissions or brand mismatch"
+     },
+     "404": {
+      "description": "Newsletter, subscriber, or token not found"
+     },
+     "409": {
+      "description": "Duplicate newsletter slug or non-empty newsletter on hard delete"
+     },
+     "429": {
+      "description": "Rate limit exceeded"
+     }
+    },
+    "description": "Public signup, confirmation and unsubscribe, plus staff newsletter CRUD, subscriber management and batched sends. To confirm a subscription, POST confirm=<token> (form from the confirmation page), POST /newsletter/?confirm=<token>, or JSON {\"action\": \"confirm\", \"token\": \"<token>\"} or {\"confirm\": \"<token>\"}, together with captcha_challenge and captcha_answer from the confirmation page. A missing, wrong or expired CAPTCHA answer returns 400 with a fresh CAPTCHA and does not confirm. A successful confirmation keeps the confirm token, so later visits show \"Already confirmed\". Form posts receive HTML; JSON requests receive JSON. To unsubscribe, POST unsubscribe=<token> (the \"Unsubscribe\" button form on the unsubscribe page), POST /newsletter/?unsubscribe=<token> (including RFC 8058 mail-client one-click with body List-Unsubscribe=One-Click), or JSON {\"action\": \"unsubscribe\", \"token\": \"<token>\"} or {\"unsubscribe\": \"<token>\"}. No CAPTCHA is required to unsubscribe. A successful unsubscribe returns \"Unsubscribed\", clears the confirm token, and logs one unsubscribe event; repeating it returns \"Already unsubscribed\" without logging another event. Unsubscribe responses send Cache-Control: no-store and X-Robots-Tag: noindex, nofollow."
+   }
+  }
+ },
+ "x-signup-snippet": {
+  "description": "Copy-paste HTML signup form. Put it on a page of the brand's own website (for example just above the footer). It posts to /newsletter/ on the same domain, so the signup belongs to that brand. Set the hidden \"newsletter\" value to any newsletter slug or newsletter_id to target a specific list (or omit it to target the brand's default newsletter). Keep the hidden \"website\" spam-trap field empty.",
+  "html": "<section id=\"newsletter\" aria-labelledby=\"newsletter-heading\">\n  <h2 id=\"newsletter-heading\">Seasonal notes from us</h2>\n  <p>Sign up for our newsletter. We send it 2 to 3 times a year, usually at the end of a season, to thank everyone who has visited us and share how things are going.</p>\n  <form id=\"newsletter-form\" action=\"/newsletter/\" method=\"post\">\n    <!-- optional: target a specific newsletter by slug or newsletter_id (omit for the brand's default newsletter) -->\n    <input id=\"nl-slug\" name=\"newsletter\" type=\"hidden\" value=\"seasonal-notes\">\n    <label for=\"nl-email\">Email address\n      <input id=\"nl-email\" name=\"email\" type=\"email\" autocomplete=\"email\" required>\n    </label>\n    <!-- spam trap: hidden from people; leave it empty -->\n    <div style=\"position:absolute;left:-9999px\" aria-hidden=\"true\">\n      <label>Website <input id=\"nl-website\" name=\"website\" type=\"text\" tabindex=\"-1\" autocomplete=\"off\"></label>\n    </div>\n    <button type=\"submit\">Subscribe</button>\n    <p id=\"nl-status\" role=\"status\" aria-live=\"polite\"></p>\n  </form>\n</section>\n<script>\ndocument.getElementById('newsletter-form').addEventListener('submit', function (e) {\n  e.preventDefault();\n  var status = document.getElementById('nl-status');\n  var slugEl = document.getElementById('nl-slug');\n  var payload = {\n    action: 'subscribe',\n    email: document.getElementById('nl-email').value.trim(),\n    website: document.getElementById('nl-website').value,\n    source: 'website'\n  };\n  if (slugEl && slugEl.value.trim()) payload.newsletter = slugEl.value.trim();\n  fetch('/newsletter/', {\n    method: 'POST',\n    headers: {'Content-Type': 'application/json'},\n    body: JSON.stringify(payload)\n  }).then(function (r) { return r.json(); }).then(function (d) {\n    status.textContent = d.ok\n      ? (d.already_confirmed ? 'You are already subscribed.' : 'Almost done! Please check your email and click the confirmation link.')\n      : (d.error || 'Could not subscribe right now. Please try again.');\n  }).catch(function () { status.textContent = 'Network error. Please try again in a moment.'; });\n});\n</script>"
+ },
+ "x-example-prompts": [
+  "Create two newsletters for my brand using /newsletter/: 'Seasonal Notes' (slug: seasonal-notes, default) and 'Special Offers' (slug: special-offers), then list my newsletters with subscriber counts.",
+  "Add a newsletter signup form to my website, just above the footer, that posts to /newsletter/ on my own domain targeting the 'seasonal-notes' list with double opt-in, using the signup snippet in https://app.dwalliance.com/openapi/newsletter.json.",
+  "List the confirmed subscribers for my 'seasonal-notes' newsletter and tell me how many people are pending, confirmed, unsubscribed or bounced.",
+  "Write our end-of-season newsletter thanking everyone who has come to visit us and sharing how things are going, include {{unsubscribe_url}} at the end, and show me a dry run (dry_run: true) for slug 'seasonal-notes' before anything is sent."
+ ],
+ "x-for-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. A brand can have multiple named newsletters (create_newsletter, list_newsletters, update_newsletter, delete_newsletter), each with its own subscriber list; pass newsletter_id, slug, or newsletter to target a specific list, or omit it to use the brand's default newsletter. Public signup, confirm and unsubscribe are called on the brand's own domain; staff actions need session and brand. Codes and session ids are emailed to the user; ask for them only when needed. Never send a newsletter (dry_run false) without the owner's approval.",
+ "x-related": {
+  "email_relay": "https://app.dwalliance.com/openapi/email_relay.json",
+  "index": "https://app.dwalliance.com/openapi/index.json",
+  "story": "https://dwalliance.com/stories/newsletter-seasonal-guest-updates/"
+ }
+}

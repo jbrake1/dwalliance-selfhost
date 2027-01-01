@@ -1,0 +1,163 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance customer records (CRM)",
+  "version": "1.0.0",
+  "description": "People and companies on the session brand.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/crm/ (read-only).\n\nsession: Required. Send session and brand. Brand must match the session. Module CRM plus CRUD."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/crm/"
+ },
+ "paths": {
+  "/crm/": {
+   "get": {
+    "operationId": "CrmHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Crm",
+    "summary": "DW Alliance customer records (CRM): create_person, update_person, read_person, search_person, delete_person, create_company, update_company, delete_company",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create_person",
+           "update_person",
+           "read_person",
+           "search_person",
+           "delete_person",
+           "create_company",
+           "update_company",
+           "delete_company"
+          ],
+          "description": "create_person, update_person, read_person, search_person, delete_person, create_company, update_company, delete_company"
+         },
+         "session": {
+          "type": "string",
+          "description": "JSON field session or cookie session"
+         },
+         "brand": {
+          "type": "string",
+          "description": "required, must match the session brand"
+         },
+         "rights": {
+          "type": "string",
+          "description": "module CRM and CRUD (CREATE, READ, UPDATE, DELETE)"
+         },
+         "first_name": {
+          "type": "string",
+          "description": "create_person, update_person"
+         },
+         "last_name": {
+          "type": "string",
+          "description": "create_person, update_person"
+         },
+         "remote_system": {
+          "type": "string",
+          "description": "create_person, update_person: optional YES or NO (YES marks an AI agent or outside system). create_person: NO when omitted. update_person: unchanged when omitted. search_person: optional filter"
+         },
+         "q": {
+          "type": "string",
+          "description": "search_person: optional part of the first or last name"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search_person: 1 to 100, default 100"
+         },
+         "person_id": {
+          "type": "string",
+          "description": "update_person, read_person, delete_person"
+         },
+         "name": {
+          "type": "string",
+          "description": "create_company, update_company"
+         },
+         "company_id": {
+          "type": "string",
+          "description": "update_company, delete_company"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/crm/index.php). Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create_person": "first_name, last_name, optional remote_system (YES or NO, NO when omitted; YES marks an AI agent or outside system). Writes a person on the session brand and returns person_id and remote_system.",
+  "update_person": "person_id, first_name, last_name, optional remote_system (YES or NO; unchanged when omitted). Returns person_id and remote_system.",
+  "read_person": "person_id. Returns person {id, first_name, middle_name, last_name, remote_system, created}.",
+  "search_person": "optional q (part of first or last name), optional remote_system (YES or NO), optional limit 1 to 100. Returns people with the same fields as read_person, ordered by name.",
+  "delete_person": "person_id. Also removes that person relation rows and /crm_details/ rows (phones, emails, websites, titles, categories, ratings, external IDs) on this brand, each archived to history. Returns crm_details_deleted.",
+  "create_company": "name. Writes a company on the session brand.",
+  "update_company": "company_id, name.",
+  "delete_company": "company_id. Also removes relation rows and /crm_details/ rows for that company on this brand, each archived to history. Returns crm_details_deleted."
+ },
+ "x-live-help": {
+  "path": "/crm",
+  "session": "Required. Send session and brand. Brand must match the session. Module CRM plus CRUD.",
+  "actions": {
+   "create_person": "first_name, last_name, optional remote_system (YES or NO, NO when omitted; YES marks an AI agent or outside system). Writes a person on the session brand and returns person_id and remote_system.",
+   "update_person": "person_id, first_name, last_name, optional remote_system (YES or NO; unchanged when omitted). Returns person_id and remote_system.",
+   "read_person": "person_id. Returns person {id, first_name, middle_name, last_name, remote_system, created}.",
+   "search_person": "optional q (part of first or last name), optional remote_system (YES or NO), optional limit 1 to 100. Returns people with the same fields as read_person, ordered by name.",
+   "delete_person": "person_id. Also removes that person relation rows and /crm_details/ rows (phones, emails, websites, titles, categories, ratings, external IDs) on this brand, each archived to history. Returns crm_details_deleted.",
+   "create_company": "name. Writes a company on the session brand.",
+   "update_company": "company_id, name.",
+   "delete_company": "company_id. Also removes relation rows and /crm_details/ rows for that company on this brand, each archived to history. Returns crm_details_deleted."
+  },
+  "note": "Relationship CRUD is /relation, not /crm.",
+  "examples": {
+   "create_person": "const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_person', session: 'SESSION_ID', brand: 'BRANDCODE', first_name: 'Ada', last_name: 'Lovelace', remote_system: 'NO' }) }).then(r => r.json());",
+   "update_person": "const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update_person', session: 'SESSION_ID', brand: 'BRANDCODE', person_id: 'PERSON_ID', first_name: 'Ada', last_name: 'Lovelace' }) }).then(r => r.json());",
+   "delete_person": "const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_person', session: 'SESSION_ID', brand: 'BRANDCODE', person_id: 'PERSON_ID' }) }).then(r => r.json());",
+   "create_company": "const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_company', session: 'SESSION_ID', brand: 'BRANDCODE', name: 'Example LLC' }) }).then(r => r.json());",
+   "update_company": "const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update_company', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID', name: 'Example LLC' }) }).then(r => r.json());",
+   "delete_company": "const res = await fetch('/crm/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_company', session: 'SESSION_ID', brand: 'BRANDCODE', company_id: 'COMPANY_ID' }) }).then(r => r.json());"
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

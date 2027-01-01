@@ -1,2 +1,2 @@
-jbrake1/dwalliance adff611705c83e77547f36a3223860482046f4e6 (selfhost-release)
-app/ is that commit unchanged except app/lib/dw_config.php (selfhost/config/dw_config.php).
+jbrake1/dwalliance main (10458c4) + PRs #96, #101, #105, #111/#121/#129, #114, #115, #118, #131, paid-fast-path (31a79dd), /newsletter/, and DwExt
+Scrubbed for self-hosting (app/lib/dw_config.php from selfhost/config/dw_config.php; customer-specific and ops-only scripts excluded).

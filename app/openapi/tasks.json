@@ -1,0 +1,650 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance tasks",
+  "version": "1.0.0",
+  "description": "Tasks for the maintenance/tasks module.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/tasks/ (read-only).\n\nsession: Send the session id as JSON field session or as cookie session.\n\nscope: Rows belong to the session brand. Brand and session id are never returned."
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/tasks/"
+ },
+ "paths": {
+  "/tasks/": {
+   "get": {
+    "operationId": "TasksHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Tasks",
+    "summary": "DW Alliance tasks: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the task id"
+         },
+         "description": {
+          "type": "string",
+          "description": "create: required, up to 65000 characters. update: optional. search: optional text it contains (also q)"
+         },
+         "location": {
+          "type": "string",
+          "description": "create/update: optional, up to 100 characters (e.g. stair or unit number). search: optional exact location"
+         },
+         "status": {
+          "type": "string",
+          "description": "create/update: optional open (default), in_progress or done. search: optional filter"
+         },
+         "source_file_id": {
+          "type": "string",
+          "description": "create: optional, the /files id of the photo the task was read from. search: optional filter"
+         },
+         "source_line": {
+          "type": "string",
+          "description": "create: optional, the line as written on the photo, up to 500 characters"
+         },
+         "source_line_no": {
+          "type": "integer",
+          "description": "create: optional line number on the photo"
+         },
+         "assign": {
+          "type": "array",
+          "description": "create: optional list of {person_id, team_id, role_description} (each person must be a current member of that team). Default: none, tasks start unassigned"
+         },
+         "tasks": {
+          "type": "array",
+          "description": "create: optional list of task objects (same fields) to save a reviewed photo in one go, 1 to 100; all or nothing"
+         },
+         "assigned_to": {
+          "type": "string",
+          "description": "search: optional person_id; mine: true = assigned to the session person; unassigned: true = nobody assigned"
+         },
+         "date": {
+          "type": "string",
+          "description": "search: optional created day YYYY-MM-DD"
+         },
+         "order": {
+          "type": "string",
+          "description": "search: ascend or descend by created (default descend)"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the module's live help 'fields'. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  },
+  "/tasks/done/": {
+   "post": {
+    "operationId": "TasksDone",
+    "summary": "/tasks/done/: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the link id"
+         },
+         "task_id": {
+          "type": "string",
+          "description": "create: required. search: optional filter"
+         },
+         "note_id": {
+          "type": "string",
+          "description": "create: required, a /notes note of the session person on this brand (the work log). search: optional filter"
+         },
+         "comment": {
+          "type": "string",
+          "description": "create/update: optional, up to 65000 characters"
+         },
+         "mark_done": {
+          "type": "boolean",
+          "description": "create: optional true (default) sets the task status to done; false only links the note"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the live help 'fields' for /tasks/done/. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  },
+  "/tasks/assigned_to/": {
+   "post": {
+    "operationId": "TasksAssignedTo",
+    "summary": "/tasks/assigned_to/: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the assignment id"
+         },
+         "task_id": {
+          "type": "string",
+          "description": "create: required. search: optional filter"
+         },
+         "person_id": {
+          "type": "string",
+          "description": "create: required, a current member of team_id. search: optional filter"
+         },
+         "team_id": {
+          "type": "string",
+          "description": "create: required, the team the person was picked through. search: optional filter"
+         },
+         "role_description": {
+          "type": "string",
+          "description": "create/update: optional, up to 200 characters"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the live help 'fields' for /tasks/assigned_to/. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  },
+  "/tasks/materials/": {
+   "post": {
+    "operationId": "TasksMaterials",
+    "summary": "/tasks/materials/: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the row id"
+         },
+         "task_id": {
+          "type": "string",
+          "description": "create: required. search: optional filter"
+         },
+         "materials": {
+          "type": "object",
+          "description": "create: required text, up to 65000 characters. update: optional"
+         },
+         "quantity": {
+          "type": "integer",
+          "description": "create/update: optional, up to 50 characters (e.g. \"2 gal\", \"12\")"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the live help 'fields' for /tasks/materials/. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  },
+  "/tasks/photo/": {
+   "post": {
+    "operationId": "TasksPhoto",
+    "summary": "/tasks/photo/: read, image",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "read",
+           "image"
+          ],
+          "description": "required: read or image"
+         },
+         "session": {
+          "type": "string",
+          "description": "required"
+         },
+         "file_id": {
+          "type": "string",
+          "description": "read: required, the /files id of the photo (upload it with /files create first so it is saved before reading). image: the photo id, or send task_id"
+         },
+         "task_id": {
+          "type": "string",
+          "description": "image: optional, returns that task's source photo"
+         },
+         "text": {
+          "type": "string",
+          "description": "read: optional text already read from the photo (on-device OCR such as Apple Vision, or an AI that read it). Without text the server vision reader is used if it is configured"
+         },
+         "split_locations": {
+          "type": "boolean",
+          "description": "read: optional, default true = one task per location (\"stair replace 3, 6, 9\" -> 3 tasks); false = one task listing all locations"
+         },
+         "reader": {
+          "type": "string",
+          "description": "read: optional auto (default: your text if sent, else the server CLI reader, else the vision API), text, cli or vision_api"
+         },
+         "auto_assign": {
+          "type": "boolean",
+          "description": "read: optional, default true = suggest the default team's members as assignees (shown pre-selected on the review screen; the user can clear them)"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the live help 'fields' for /tasks/photo/. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  },
+  "/tasks/tools/": {
+   "post": {
+    "operationId": "TasksTools",
+    "summary": "/tasks/tools/: create, read, update, delete, search",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "create",
+           "read",
+           "update",
+           "delete",
+           "search"
+          ],
+          "description": "required: create, read, update, delete, or search"
+         },
+         "session": {
+          "type": "string",
+          "description": "required for every action"
+         },
+         "id": {
+          "type": "string",
+          "description": "read, update, delete: the row id"
+         },
+         "task_id": {
+          "type": "string",
+          "description": "create: required. search: optional filter"
+         },
+         "tools": {
+          "type": "object",
+          "description": "create: required text, up to 65000 characters. update: optional"
+         },
+         "limit": {
+          "type": "integer",
+          "description": "search: 1 to 100, default 100"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the live help 'fields' for /tasks/tools/. Each field's description says which actions need it and whether it is required or optional.",
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "create": "TASK CREATE. description required; location, status, source_file_id, source_line, source_line_no, assign optional. Or tasks: [...] for a batch. Returns id (or ids).",
+  "read": "TASK READ. id → task with assigned_to (name, team), tools, materials, done.",
+  "update": "TASK UPDATE. id and any of description, location, status.",
+  "delete": "TASK DELETE. id → deletes the task and its assigned_to, tools, materials and done rows (history kept; notes and photos are not deleted).",
+  "search": "TASK READ. Filters: status, q/description, location, source_file_id, assigned_to, mine, unassigned, date. Each task comes with assigned_to."
+ },
+ "x-live-help": {
+  "path": "/tasks",
+  "session": "Send the session id as JSON field session or as cookie session.",
+  "actions": {
+   "create": "TASK CREATE. description required; location, status, source_file_id, source_line, source_line_no, assign optional. Or tasks: [...] for a batch. Returns id (or ids).",
+   "read": "TASK READ. id → task with assigned_to (name, team), tools, materials, done.",
+   "update": "TASK UPDATE. id and any of description, location, status.",
+   "delete": "TASK DELETE. id → deletes the task and its assigned_to, tools, materials and done rows (history kept; notes and photos are not deleted).",
+   "search": "TASK READ. Filters: status, q/description, location, source_file_id, assigned_to, mine, unassigned, date. Each task comes with assigned_to."
+  },
+  "fields": {
+   "action": "required: create, read, update, delete, or search",
+   "session": "required for every action",
+   "id": "read, update, delete: the task id",
+   "description": "create: required, up to 65000 characters. update: optional. search: optional text it contains (also q)",
+   "location": "create/update: optional, up to 100 characters (e.g. stair or unit number). search: optional exact location",
+   "status": "create/update: optional open (default), in_progress or done. search: optional filter",
+   "source_file_id": "create: optional, the /files id of the photo the task was read from. search: optional filter",
+   "source_line": "create: optional, the line as written on the photo, up to 500 characters",
+   "source_line_no": "create: optional line number on the photo",
+   "assign": "create: optional list of {person_id, team_id, role_description} (each person must be a current member of that team). Default: none, tasks start unassigned",
+   "tasks": "create: optional list of task objects (same fields) to save a reviewed photo in one go, 1 to 100; all or nothing",
+   "assigned_to": "search: optional person_id; mine: true = assigned to the session person; unassigned: true = nobody assigned",
+   "date": "search: optional created day YYYY-MM-DD",
+   "order": "search: ascend or descend by created (default descend)",
+   "limit": "search: 1 to 100, default 100"
+  },
+  "scope": "Rows belong to the session brand. Brand and session id are never returned."
+ },
+ "x-live-help-subpaths": {
+  "/tasks/done/": {
+   "path": "/tasks/done",
+   "session": "Send the session id as JSON field session or as cookie session.",
+   "actions": {
+    "create": "TASK UPDATE. task_id, note_id (your note), optional comment, mark_done (default true). Once per task and note (409 already_linked).",
+    "read": "TASK READ. id.",
+    "update": "TASK UPDATE. id, comment.",
+    "delete": "TASK UPDATE. id → removes the link (the note itself stays; task status is not changed).",
+    "search": "TASK READ. Optional task_id, note_id."
+   },
+   "fields": {
+    "action": "required: create, read, update, delete, or search",
+    "session": "required for every action",
+    "id": "read, update, delete: the link id",
+    "task_id": "create: required. search: optional filter",
+    "note_id": "create: required, a /notes note of the session person on this brand (the work log). search: optional filter",
+    "comment": "create/update: optional, up to 65000 characters",
+    "mark_done": "create: optional true (default) sets the task status to done; false only links the note",
+    "limit": "search: 1 to 100, default 100"
+   },
+   "scope": "Rows belong to the session brand. Brand and session id are never returned."
+  },
+  "/tasks/assigned_to/": {
+   "path": "/tasks/assigned_to",
+   "session": "Send the session id as JSON field session or as cookie session.",
+   "actions": {
+    "create": "TASK UPDATE. task_id, person_id, team_id (+ role_description). 409 not_team_member / not_employee / already_assigned.",
+    "read": "TASK READ. id.",
+    "update": "TASK UPDATE. id, role_description.",
+    "delete": "TASK UPDATE. id → takes the person off the task (history kept).",
+    "search": "TASK READ. Optional task_id, person_id, team_id."
+   },
+   "fields": {
+    "action": "required: create, read, update, delete, or search",
+    "session": "required for every action",
+    "id": "read, update, delete: the assignment id",
+    "task_id": "create: required. search: optional filter",
+    "person_id": "create: required, a current member of team_id. search: optional filter",
+    "team_id": "create: required, the team the person was picked through. search: optional filter",
+    "role_description": "create/update: optional, up to 200 characters",
+    "limit": "search: 1 to 100, default 100"
+   },
+   "scope": "Rows belong to the session brand. Brand and session id are never returned."
+  },
+  "/tasks/materials/": {
+   "path": "/tasks/materials",
+   "session": "Send the session id as JSON field session or as cookie session.",
+   "actions": {
+    "create": "TASK UPDATE. task_id, materials, optional quantity.",
+    "read": "TASK READ. id.",
+    "update": "TASK UPDATE. id and materials and/or quantity.",
+    "delete": "TASK UPDATE. id (history kept).",
+    "search": "TASK READ. Optional task_id, q (text contains)."
+   },
+   "fields": {
+    "action": "required: create, read, update, delete, or search",
+    "session": "required for every action",
+    "id": "read, update, delete: the row id",
+    "task_id": "create: required. search: optional filter",
+    "materials": "create: required text, up to 65000 characters. update: optional",
+    "quantity": "create/update: optional, up to 50 characters (e.g. \"2 gal\", \"12\")",
+    "limit": "search: 1 to 100, default 100"
+   },
+   "scope": "Rows belong to the session brand. Brand and session id are never returned."
+  },
+  "/tasks/photo/": {
+   "path": "/tasks/photo",
+   "session": "Send the session id as JSON field session or as cookie session.",
+   "actions": {
+    "read": "TASK READ. file_id (+ text or the server reader). Returns reader, text, proposed [{description, location, locations, source_line, source_line_no, item_number}], ignored, suggested_assignees [{person_id, team_id, name, team_name}]. Writes nothing.",
+    "image": "TASK READ. task_id or file_id of a task photo → file_name, file_type, file_data (base64)."
+   },
+   "fields": {
+    "action": "required: read or image",
+    "session": "required",
+    "file_id": "read: required, the /files id of the photo (upload it with /files create first so it is saved before reading). image: the photo id, or send task_id",
+    "task_id": "image: optional, returns that task's source photo",
+    "text": "read: optional text already read from the photo (on-device OCR such as Apple Vision, or an AI that read it). Without text the server vision reader is used if it is configured",
+    "split_locations": "read: optional, default true = one task per location (\"stair replace 3, 6, 9\" -> 3 tasks); false = one task listing all locations",
+    "reader": "read: optional auto (default: your text if sent, else the server CLI reader, else the vision API), text, cli or vision_api",
+    "auto_assign": "read: optional, default true = suggest the default team's members as assignees (shown pre-selected on the review screen; the user can clear them)"
+   },
+   "scope": "Rows belong to the session brand. Brand and session id are never returned."
+  },
+  "/tasks/tools/": {
+   "path": "/tasks/tools",
+   "session": "Send the session id as JSON field session or as cookie session.",
+   "actions": {
+    "create": "TASK UPDATE. task_id, tools.",
+    "read": "TASK READ. id.",
+    "update": "TASK UPDATE. id and tools.",
+    "delete": "TASK UPDATE. id (history kept).",
+    "search": "TASK READ. Optional task_id, q (text contains)."
+   },
+   "fields": {
+    "action": "required: create, read, update, delete, or search",
+    "session": "required for every action",
+    "id": "read, update, delete: the row id",
+    "task_id": "create: required. search: optional filter",
+    "tools": "create: required text, up to 65000 characters. update: optional",
+    "limit": "search: 1 to 100, default 100"
+   },
+   "scope": "Rows belong to the session brand. Brand and session id are never returned."
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled. TODO: add response schemas."
+ ]
+}

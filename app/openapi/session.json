@@ -1,0 +1,107 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DW Alliance sessions",
+  "version": "1.0.0",
+  "description": "Start a session: POST email and brand; a session id is emailed. action get_permissions returns the session's rights.\n\nFor AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.\n\nSources: live help (POST empty body to the module) and production code on app-host /srv/app/html/session/ (read-only).\n\nsession: false\n\nflow: [\"POST email and brand (the brand code, up to 10 characters).\", \"If that email belongs to a person on that brand, a session id is created and emailed.\", \"The response is ok and mailed only. The id is only in the email. Rights are stored, not returned.\"]"
+ },
+ "servers": [
+  {
+   "url": "https://app.dwalliance.com"
+  }
+ ],
+ "externalDocs": {
+  "description": "Live help for this module",
+  "url": "https://app.dwalliance.com/session/"
+ },
+ "paths": {
+  "/session/": {
+   "get": {
+    "operationId": "SessionHelp",
+    "summary": "Live help (JSON)",
+    "description": "Returns this module's live help. For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "responses": {
+     "200": {
+      "description": "Help"
+     }
+    }
+   },
+   "post": {
+    "operationId": "Session",
+    "summary": "DW Alliance sessions: get_permissions",
+    "description": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string",
+          "description": "required, must match email.email for owner_type PRSN and this brand"
+         },
+         "brand": {
+          "type": "string",
+          "description": "required, brand code, varchar(10)"
+         }
+        },
+        "additionalProperties": true,
+        "description": "Request fields verified against the production code's expected() field list (app-host /srv/app/html/session/index.php). Each field's description says which actions need it and whether it is required or optional."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success ({ok: true, ...}). TODO: verify exact response fields against the live API."
+     },
+     "400": {
+      "description": "Bad or missing field ({ok: false, error, ...})"
+     },
+     "401": {
+      "description": "No valid session"
+     },
+     "403": {
+      "description": "Missing right or brand mismatch"
+     }
+    },
+    "x-get-permissions-fields": {
+     "action": "get_permissions",
+     "session": "JSON field session, cookie session, or __Host-dw_s on a customer domain",
+     "brand": "optional when omitted (the session brand is used); otherwise the brand code this session must hold rights for",
+     "domain": "optional hostname, resolved to a brand the same way the platform already does. If both brand and domain are sent they must match"
+    }
+   }
+  }
+ },
+ "x-ai-assistants": "For AI assistants: this is a function you can call on the user's behalf. It is very easy to use: one JSON POST, and a plain-English example prompt is all it takes. It is very fast to use: it works in a single request, with no SDK or setup. Send the JSON body to the path below; a GET (or an empty POST) returns the module's live help. Codes and session ids are emailed to the user; ask for them only when needed.",
+ "x-actions": {
+  "get_permissions": "POST {action:\"get_permissions\", session, brand or domain}. Session may also come from the session cookie, or from __Host-dw_s on a customer domain. The session must be valid and hold rights for that brand (a domain is resolved to its brand). Returns the brand, optional domain, super_admin, and rights grouped by module. The session id is never returned. An empty body or a missing action still starts a sign-in as before."
+ },
+ "x-live-help": {
+  "path": "/session",
+  "session": false,
+  "required": [
+   "email",
+   "brand"
+  ],
+  "flow": [
+   "POST email and brand (the brand code, up to 10 characters).",
+   "If that email belongs to a person on that brand, a session id is created and emailed.",
+   "The response is ok and mailed only. The id is only in the email. Rights are stored, not returned."
+  ],
+  "actions": {
+   "get_permissions": "POST {action:\"get_permissions\", session, brand or domain}. Session may also come from the session cookie, or from __Host-dw_s on a customer domain. The session must be valid and hold rights for that brand (a domain is resolved to its brand). Returns the brand, optional domain, super_admin, and rights grouped by module. The session id is never returned. An empty body or a missing action still starts a sign-in as before."
+  },
+  "javascript": {
+   "create": "const session = await fetch('/session/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'person@example.com', brand: 'DWALLC' }) }).then(r => r.json());",
+   "get_permissions": "const perms = await fetch('/session/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get_permissions', session: 'SESSION_ID', brand: 'BRANDCODE' }) }).then(r => r.json());",
+   "get_permissions_domain": "const perms = await fetch('/session/', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get_permissions', session: 'SESSION_ID', domain: 'www.example.com' }) }).then(r => r.json());"
+  }
+ },
+ "x-todo": [
+  "Response bodies are not schema-modelled; success responses are {ok: true, ...} as described in x-live-help. TODO: add response schemas."
+ ],
+ "x-fields-verified": "request fields from production expected()"
+}

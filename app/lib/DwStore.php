@@ -2467,6 +2467,9 @@ final class DwStore
                 'subscription_id' => $sid, 'sale_id' => $sale, 'invoice_id' => $invoiceHint]);
             self::commit();
             self::runAfterCommit();
+            if (class_exists('DwFastPath', false)) {
+                DwFastPath::runAfterCommit();
+            }
             self::webhookOut(200, $result, $type, $eid);
         } catch (Throwable $e) {
             if (self::$db->inTransaction()) {
@@ -3008,6 +3011,20 @@ final class DwStore
         }
     }
 
+    public static function fastPathSeller(PDO $db): array
+    {
+        self::$db = $db;
+        $b = self::sellerBrand();
+        if ($b === null || $b === '') {
+            return ['brand' => null];
+        }
+        self::$brand = $b;
+        $company = self::sellerCompanyId();
+        $st = self::settings($company);
+        return ['brand' => $b, 'company' => $company, 'paypal_enabled' => $st['paypal_enabled'], 'hi_get_rate' => $st['hi_get_rate'],
+            'hi_states' => (array)(self::storeCfg()['hi_states'] ?? ['HI'])];
+    }
+
     private static function authPublicStore(): void
     {
         $r = DwCustomer::brandFromHost();
@@ -3064,6 +3081,10 @@ final class DwStore
         if (!DwPayPalBilling::known($type)) {
             return 'ignored';
         }
+        require_once '/var/www/html/lib/DwFastPath.php';
+        if (DwFastPath::owns(self::$db, DwPayPalBilling::subscriptionIdFromEvent($event), DwPayPalBilling::customIdFromEvent($event))) {
+            return DwFastPath::handleEvent(self::$db, self::sellerCompanyId(), $event);
+        }
         $sid = DwPayPalBilling::subscriptionIdFromEvent($event);
         $custom = DwPayPalBilling::customIdFromEvent($event);
         $parsed = DwPayPalBilling::parseCustomId($custom);
@@ -3097,6 +3118,9 @@ final class DwStore
         }
         if ($action === 'noop_duplicate_sale') {
             return 'already recorded';
+        }
+        if (in_array($action, ['note_grace', 'cancel_entitlement', 'revoke_period'], true)) {
+            DwFastPath::onPlanLapse(self::$db, $sid, 'paypal ' . strtolower($type));
         }
         if ($action === 'settle_first') {
             if ($inv === null) {
